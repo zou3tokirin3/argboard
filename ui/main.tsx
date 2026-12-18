@@ -341,6 +341,7 @@ function TopBar() {
                   {t("main.project.save")}
                 </button>
               </form>
+              <div id="feedback-slot" />
             </div>
           ) : null}
         </div>
