@@ -720,6 +720,16 @@ export async function shareProject(): Promise<string> {
   }
   return `${location.origin}/#join=${project.value!.share!.room}`;
 }
+export function shareLink(): string {
+  const room = project.value?.share?.room;
+  return room ? `${location.origin}/#join=${room}` : "";
+}
+export function unshareProject(): void {
+  const current = project.value;
+  if (!current?.share) return;
+  saveSynced({ ...current, share: undefined });
+  startSync();
+}
 async function persist(next: Project): Promise<void> {
   if (syncBaseline?.id === next.id)
     next = queueOps(syncBaseline, next, identify);
