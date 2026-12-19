@@ -222,7 +222,9 @@ export const ja = {
   "main.share.prompt":
     "招待リンク（リンクを知っている全員が編集できます・添付画像は共有されません）",
   "main.share.toggle": "共有を有効にする",
-  "main.share.local": "🏠 ローカル",
+  "main.share.tip.local": "ローカル：このブラウザだけに保存しています",
+  "main.share.tip.shared":
+    "共有中：招待リンクの相手と同期しています（{status}）",
   "main.share.copy": "招待リンクをコピー",
   "main.share.off.confirm":
     "共有をやめてローカルに戻します。\nこのブラウザのデータは残ります。招待リンクからは、もう同期されません。",
@@ -247,7 +249,6 @@ export const ja = {
   "main.save.project.saving": "『{name}』を保存中…",
   "main.save.project.error": "『{name}』を保存できませんでした",
   "main.project.summary": "{name}（{count}枚・{when}）",
-  "main.share.status": "☁️ 共有中・{status}",
   "board.node.move.label": "糊付け部分をドラッグして移動",
   "board.source.open": "出典を開く",
   "board.link.connect.label": "糸をドラッグして接続",

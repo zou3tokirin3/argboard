@@ -174,7 +174,25 @@ declare global {
   }
 }
 
-function ShareControl() {
+function ShareBadge() {
+  const shared = Boolean(project.value?.share);
+  const tip = shared
+    ? t("main.share.tip.shared", { status: syncStatus.value })
+    : t("main.share.tip.local");
+  return (
+    <span
+      class={`share-badge ${shared ? "is-shared" : "is-local"}`}
+      role="status"
+      title={tip}
+      aria-label={tip}
+      data-testid="share-badge"
+    >
+      {shared ? "☁️" : "🏠"}
+    </span>
+  );
+}
+
+function ShareMenuItems() {
   const shared = Boolean(project.value?.share);
   const copyLink = () => {
     const link = shareLink();
@@ -183,16 +201,7 @@ function ShareControl() {
     prompt(t("main.share.prompt"), link);
   };
   return (
-    <span class="share-control" data-testid="share-control">
-      <span
-        class={`share-badge ${shared ? "is-shared" : "is-local"}`}
-        role="status"
-        data-testid="share-badge"
-      >
-        {shared
-          ? t("main.share.status", { status: syncStatus.value })
-          : t("main.share.local")}
-      </span>
+    <div class="project-menu__share" data-testid="share-control">
       <label class="share-toggle">
         <input
           type="checkbox"
@@ -212,11 +221,16 @@ function ShareControl() {
         {t("main.share.toggle")}
       </label>
       {shared && (
-        <button type="button" data-testid="share-copy" onClick={copyLink}>
+        <button
+          type="button"
+          class="project-menu__action"
+          data-testid="share-copy"
+          onClick={copyLink}
+        >
           {t("main.share.copy")}
         </button>
       )}
-    </span>
+    </div>
   );
 }
 
@@ -389,6 +403,7 @@ function TopBar() {
                   {t("main.project.save")}
                 </button>
               </form>
+              {shouldShowShareButton(location.hostname) && <ShareMenuItems />}
               <div id="feedback-slot" />
               <small class="project-menu__version" data-testid="app-version">
                 {appTitle()}
@@ -408,7 +423,7 @@ function TopBar() {
       </div>
       <div class="topbar__actions">
         <SaveStatusLabel />
-        {shouldShowShareButton(location.hostname) && <ShareControl />}
+        {shouldShowShareButton(location.hostname) && <ShareBadge />}
         <button
           type="button"
           data-testid="export-btn"
