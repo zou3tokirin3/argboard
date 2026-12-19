@@ -53,12 +53,14 @@ import {
   selectSingleCard,
   setAppMode,
   setPanelPhase,
+  shareLink,
   shareProject,
   spawnThoughtFromLink,
   startDigging,
   stopDigging,
   switchProject,
   syncStatus,
+  unshareProject,
   updateCardRole,
   updateLink,
 } from "./state.ts";
@@ -170,6 +172,52 @@ declare global {
       selectSingleCard: (cardId: string) => void;
     };
   }
+}
+
+function ShareControl() {
+  const shared = Boolean(project.value?.share);
+  const copyLink = () => {
+    const link = shareLink();
+    if (!link) return;
+    void navigator.clipboard?.writeText(link).catch(() => undefined);
+    prompt(t("main.share.prompt"), link);
+  };
+  return (
+    <span class="share-control" data-testid="share-control">
+      <span
+        class={`share-badge ${shared ? "is-shared" : "is-local"}`}
+        role="status"
+        data-testid="share-badge"
+      >
+        {shared
+          ? t("main.share.status", { status: syncStatus.value })
+          : t("main.share.local")}
+      </span>
+      <label class="share-toggle">
+        <input
+          type="checkbox"
+          data-testid="share-toggle"
+          checked={shared}
+          onChange={(event) => {
+            const input = event.currentTarget;
+            if (input.checked) {
+              void shareProject().then(copyLink);
+            } else if (confirm(t("main.share.off.confirm"))) {
+              unshareProject();
+            } else {
+              input.checked = true;
+            }
+          }}
+        />
+        {t("main.share.toggle")}
+      </label>
+      {shared && (
+        <button type="button" data-testid="share-copy" onClick={copyLink}>
+          {t("main.share.copy")}
+        </button>
+      )}
+    </span>
+  );
 }
 
 function SaveStatusLabel() {
@@ -360,28 +408,7 @@ function TopBar() {
       </div>
       <div class="topbar__actions">
         <SaveStatusLabel />
-        {project.value?.share && (
-          <small role="status">
-            {t("main.share.status", { status: syncStatus.value })}
-          </small>
-        )}
-        {shouldShowShareButton(location.hostname) && (
-          <button
-            type="button"
-            onClick={() => {
-              void shareProject().then((link) => {
-                if (link) {
-                  void navigator.clipboard
-                    ?.writeText(link)
-                    .catch(() => undefined);
-                  prompt(t("main.share.prompt"), link);
-                }
-              });
-            }}
-          >
-            {t("main.share.label")}
-          </button>
-        )}
+        {shouldShowShareButton(location.hostname) && <ShareControl />}
         <button
           type="button"
           data-testid="export-btn"

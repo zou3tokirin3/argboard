@@ -227,7 +227,11 @@ export const en = {
   "main.project.save": "Save",
   "main.share.prompt":
     "Invitation link (anyone with the link can edit · attached images are not shared)",
-  "main.share.label": "Share",
+  "main.share.toggle": "Enable sharing",
+  "main.share.local": "🔒 Local",
+  "main.share.copy": "Copy invitation link",
+  "main.share.off.confirm":
+    "Sharing will stop and the board returns to local-only.\nData stays in this browser. The invitation link will no longer sync.",
   "main.export": "Export JSON",
   "main.import": "Import JSON",
   "main.stream.narrow": "Narrow the discovery log",
@@ -249,7 +253,7 @@ export const en = {
   "main.save.project.saving": "Saving “{name}”…",
   "main.save.project.error": "Could not save “{name}”",
   "main.project.summary": "{name} ({count} cards · {when})",
-  "main.share.status": "Sharing · {status}",
+  "main.share.status": "🔗 Sharing · {status}",
   "board.node.move.label": "Drag the glued strip to move",
   "board.source.open": "Open source",
   "board.link.connect.label": "Drag a thread to connect",
