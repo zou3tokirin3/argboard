@@ -137,12 +137,8 @@ test("thought cards share board placement", () => {
     cards: [{ id: cardId, title: "仮説", role: "thought", foundAt: 1 }],
   };
   if (
-    !applyPlaceCardOnBoard(
-      project,
-      cardId,
-      10,
-      20,
-    )?.boards[0]?.cardIds.includes(cardId)
+    !applyPlaceCardOnBoard(project, cardId, 10, 20)?.boards[0]?.cardIds
+      .includes(cardId)
   ) {
     throw new Error("thought must place like finding");
   }
@@ -177,8 +173,8 @@ test("applySpawnThoughtFromLink creates thought and connects", () => {
   if (next.boards[0]?.positions[thoughtId]?.x !== 180) {
     throw new Error("thought must sit at drop x");
   }
-  const link = next.links.find(
-    (item) => item.from === fromId && item.to === thoughtId,
+  const link = next.links.find((item) =>
+    item.from === fromId && item.to === thoughtId
   );
   if (!link || link.kind !== "connects") {
     throw new Error("usual connects thread must be added");

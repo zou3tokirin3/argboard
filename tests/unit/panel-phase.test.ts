@@ -17,7 +17,9 @@ test("legacy explore maps to wide", () => {
 });
 
 test("legacy contemplate maps with sideOpen", () => {
-  if (normalizePanelPhase({ mode: "contemplate", sideOpen: true }) !== "rail") {
+  if (
+    normalizePanelPhase({ mode: "contemplate", sideOpen: true }) !== "rail"
+  ) {
     throw new Error("open contemplate must become rail");
   }
   if (

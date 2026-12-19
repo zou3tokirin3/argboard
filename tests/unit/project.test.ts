@@ -80,12 +80,10 @@ test("reachableFromCardIds expands from multiple seeds", () => {
     { from: "a", to: "x" },
     { from: "b", to: "y" },
   ];
-  const zero = [...reachableFromCardIds(links, ["a", "b"], 0)]
-    .toSorted()
+  const zero = [...reachableFromCardIds(links, ["a", "b"], 0)].toSorted()
     .join(",");
   if (zero !== "a,b") throw new Error(`0 extra hops expected a,b got ${zero}`);
-  const one = [...reachableFromCardIds(links, ["a", "b"], 1)]
-    .toSorted()
+  const one = [...reachableFromCardIds(links, ["a", "b"], 1)].toSorted()
     .join(",");
   if (one !== "a,b,x,y") {
     throw new Error(`1 extra hop expected a,b,x,y got ${one}`);
@@ -106,16 +104,14 @@ test("focusReachableIds tag origin: 1 hop = tagged cards only", () => {
   const one = [
     ...focusReachableIds(links, cards, { kind: "tag", tag: "17" }, 1),
   ]
-    .toSorted()
-    .join(",");
+    .toSorted().join(",");
   if (one !== "a,b") {
     throw new Error(`tag 1 hop expected a,b got ${one}`);
   }
   const two = [
     ...focusReachableIds(links, cards, { kind: "tag", tag: "17" }, 2),
   ]
-    .toSorted()
-    .join(",");
+    .toSorted().join(",");
   if (two !== "a,b,c,d") {
     throw new Error(`tag 2 hops expected a,b,c,d got ${two}`);
   }
@@ -127,11 +123,12 @@ test("focusReachableIds card origin matches reachableCardIds", () => {
     { from: "b", to: "c" },
   ];
   const cards = [{ id: "a" }, { id: "b" }, { id: "c" }];
-  const viaFocus = [
-    ...focusReachableIds(links, cards, { kind: "card", cardId: "a" }, 1),
-  ]
-    .toSorted()
-    .join(",");
+  const viaFocus = [...focusReachableIds(
+    links,
+    cards,
+    { kind: "card", cardId: "a" },
+    1,
+  )].toSorted().join(",");
   const viaReach = [...reachableCardIds(links, "a", 1)].toSorted().join(",");
   if (viaFocus !== viaReach) {
     throw new Error(`card origin mismatch: ${viaFocus} vs ${viaReach}`);

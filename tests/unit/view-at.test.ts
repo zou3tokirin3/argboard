@@ -88,7 +88,7 @@ test("viewAt stage2 replays place, kind, and removal snapshots", () => {
   project = {
     ...project,
     links: project.links.map((item) =>
-      item.id === link.id ? { ...item, createdAt: 22 } : item,
+      item.id === link.id ? { ...item, createdAt: 22 } : item
     ),
   };
   project = applyUpdateLink(project, link.id, { kind: "contradicts" })!;
@@ -120,8 +120,8 @@ test("viewAt stage2 replays place, kind, and removal snapshots", () => {
     throw new Error("kind update must apply");
   }
 
-  const removedLinks = project.links.filter(
-    (item) => item.from === b || item.to === b,
+  const removedLinks = project.links.filter((item) =>
+    item.from === b || item.to === b
   );
   const removedPos = project.boards[0]!.positions[b]!;
   project = applyRemoveCard(project, b)!;
@@ -139,8 +139,7 @@ test("viewAt stage2 replays place, kind, and removal snapshots", () => {
   }
   const afterRemove = viewAt(project, 60);
   if (
-    afterRemove.cards.length !== 1 ||
-    afterRemove.cards[0]?.id !== a ||
+    afterRemove.cards.length !== 1 || afterRemove.cards[0]?.id !== a ||
     afterRemove.links.length !== 0
   ) {
     throw new Error("removal at must hide card and cascaded links");
@@ -180,10 +179,8 @@ test("replaySteps are discrete execution units, not a time continuum", () => {
     throw new Error(`expected 4 growth steps, got ${steps.length}`);
   }
   if (
-    steps[0]?.label !== "追加 · A" ||
-    steps[1]?.label !== "配置 · A" ||
-    steps[2]?.label !== "編集 · A'" ||
-    steps[3]?.label !== "追加 · B"
+    steps[0]?.label !== "追加 · A" || steps[1]?.label !== "配置 · A" ||
+    steps[2]?.label !== "編集 · A'" || steps[3]?.label !== "追加 · B"
   ) {
     throw new Error(`unexpected step labels: ${steps.map((s) => s.label)}`);
   }
@@ -254,10 +251,10 @@ test("viewAt rewinds card body and link label via birth+update events", () => {
   project = {
     ...project,
     cards: project.cards.map((card) =>
-      card.id === a ? { ...card, title: "新題", body: "新メモ" } : card,
+      card.id === a ? { ...card, title: "新題", body: "新メモ" } : card
     ),
     links: project.links.map((link) =>
-      link.id === linkId ? { ...link, label: "新ラベル" } : link,
+      link.id === linkId ? { ...link, label: "新ラベル" } : link
     ),
   };
   project = appendEvent(project, {
@@ -332,8 +329,8 @@ test("demo births separate connect from label, and keep card add+place", () => {
   const labels = steps.map((step) => step.label);
   const adds = labels.filter((label) => label.startsWith("追加 ·"));
   const places = labels.filter((label) => label.startsWith("配置 ·"));
-  const connects = labels.filter(
-    (label) => label === "糸 · 接続" || label === "糸 · 要検討",
+  const connects = labels.filter((label) =>
+    label === "糸 · 接続" || label === "糸 · 要検討"
   );
   const linkLabels = labels.filter((label) => label.startsWith("ラベル ·"));
   if (adds.length !== 5) {
@@ -351,8 +348,8 @@ test("demo births separate connect from label, and keep card add+place", () => {
     );
   }
 
-  const firstConnect = steps.find(
-    (step) => step.label === "糸 · 接続" || step.label === "糸 · 要検討",
+  const firstConnect = steps.find((step) =>
+    step.label === "糸 · 接続" || step.label === "糸 · 要検討"
   )!;
   const afterConnect = viewThrough(demo, firstConnect.through);
   if (afterConnect.links.some((link) => link.label)) {
@@ -368,20 +365,17 @@ test("demo births separate connect from label, and keep card add+place", () => {
 test("same-ms connect steps appear one at a time via through index", () => {
   const demo = withBirthEvents(createDemoProject(1_000_000));
   const steps = replaySteps(demo);
-  const connectSteps = steps.filter(
-    (step) => step.label === "糸 · 接続" || step.label === "糸 · 要検討",
+  const connectSteps = steps.filter((step) =>
+    step.label === "糸 · 接続" || step.label === "糸 · 要検討"
   );
   if (connectSteps.length !== 4) {
     throw new Error(`expected 4 connect steps, got ${connectSteps.length}`);
   }
-  const counts = connectSteps.map(
-    (step) => viewThrough(demo, step.through).links.length,
+  const counts = connectSteps.map((step) =>
+    viewThrough(demo, step.through).links.length
   );
   if (
-    counts[0] !== 1 ||
-    counts[1] !== 2 ||
-    counts[2] !== 3 ||
-    counts[3] !== 4
+    counts[0] !== 1 || counts[1] !== 2 || counts[2] !== 3 || counts[3] !== 4
   ) {
     throw new Error(`links should accumulate 1,2,3,4 got ${counts}`);
   }
@@ -437,15 +431,13 @@ test("viewAt applies and rewinds card tags when event carries them", () => {
   };
   project = {
     ...project,
-    cards: [
-      {
-        id: a,
-        title: "カード",
-        body: "メモ",
-        tags: ["十七"],
-        foundAt: 10,
-      },
-    ],
+    cards: [{
+      id: a,
+      title: "カード",
+      body: "メモ",
+      tags: ["十七"],
+      foundAt: 10,
+    }],
   };
 
   const mid = viewAt(project, 25);
