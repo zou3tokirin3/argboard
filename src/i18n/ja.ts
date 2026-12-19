@@ -209,7 +209,7 @@ export const ja = {
   "main.save.saving": "保存中…",
   "main.save.error": "保存できませんでした",
   "main.loading": "読み込み中…",
-  "main.save.saved": "このブラウザに保存済み",
+  "main.save.saved": "保存済み：変更はこのブラウザに保存されています",
   "main.save.retry": "もう一度保存",
   "main.project.label": "プロジェクト",
   "main.project.menu.label": "プロジェクト操作",

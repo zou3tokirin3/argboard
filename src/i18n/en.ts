@@ -215,7 +215,7 @@ export const en = {
   "main.save.saving": "Saving…",
   "main.save.error": "Could not save",
   "main.loading": "Loading…",
-  "main.save.saved": "Saved in this browser",
+  "main.save.saved": "Saved: changes are stored in this browser",
   "main.save.retry": "Save again",
   "main.project.label": "Project",
   "main.project.menu.label": "Project actions",

@@ -362,6 +362,36 @@
     border-color: var(--accent);
     background: var(--accent-soft);
   }
+  [data-tip] {
+    position: relative;
+  }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + var(--space-2));
+    right: 0;
+    z-index: 50;
+    width: max-content;
+    max-width: 18rem;
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--ink);
+    color: var(--bg);
+    font-size: var(--text-xs);
+    font-weight: 500;
+    line-height: 1.4;
+    white-space: normal;
+    text-align: left;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.12s;
+  }
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+  }
   .share-badge {
     cursor: help;
     font-size: var(--text-md, 1rem);
@@ -483,6 +513,7 @@
     border-color: var(--muted);
   }
   .save-status {
+    cursor: help;
     display: inline-flex;
     align-items: center;
     flex: 0 0 auto;

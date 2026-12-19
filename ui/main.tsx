@@ -183,7 +183,8 @@ function ShareBadge() {
     <span
       class={`share-badge ${shared ? "is-shared" : "is-local"}`}
       role="status"
-      title={tip}
+      tabIndex={0}
+      data-tip={tip}
       aria-label={tip}
       data-testid="share-badge"
     >
@@ -256,7 +257,8 @@ function SaveStatusLabel() {
       class={`save-status is-${status}`}
       role="status"
       aria-live="polite"
-      title={label}
+      tabIndex={0}
+      data-tip={label}
       aria-label={label}
       data-testid="save-status"
     >
