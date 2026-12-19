@@ -342,6 +342,9 @@ function TopBar() {
                 </button>
               </form>
               <div id="feedback-slot" />
+              <small class="project-menu__version" data-testid="app-version">
+                {appTitle()}
+              </small>
             </div>
           ) : null}
         </div>
