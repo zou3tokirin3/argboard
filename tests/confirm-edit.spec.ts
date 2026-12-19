@@ -3,15 +3,21 @@ import { test } from "@playwright/test";
 import { verifyEdits } from "./confirm-edit.mjs";
 import { selectStream, verifyStream } from "./stream-confirm.mjs";
 
-test("T098 confirms changed fields and stream Escape cancellation", async ({ page }) => {
+test("T098 confirms changed fields and stream Escape cancellation", async ({
+  page,
+}) => {
   const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: "4198" }, stdio: "ignore",
+    env: { ...process.env, PORT: "4198" },
+    stdio: "ignore",
   });
   try {
     const deadline = Date.now() + 10_000;
     while (true) {
-      try { if ((await fetch("http://127.0.0.1:4198")).ok) break; } catch {}
-      if (server.exitCode !== null || Date.now() > deadline) throw new Error("T098 local server did not start");
+      try {
+        if ((await fetch("http://127.0.0.1:4198")).ok) break;
+      } catch {}
+      if (server.exitCode !== null || Date.now() > deadline)
+        throw new Error("T098 local server did not start");
       await page.waitForTimeout(50);
     }
     await verifyEdits(page, "http://127.0.0.1:4198");

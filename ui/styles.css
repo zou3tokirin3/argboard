@@ -362,6 +362,21 @@
     border-color: var(--accent);
     background: var(--accent-soft);
   }
+  .share-badge {
+    cursor: help;
+    font-size: var(--text-md, 1rem);
+    line-height: 1;
+  }
+  .project-menu__share {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .share-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    cursor: pointer;
+  }
   .project-menu__version {
     color: var(--muted);
     font: 500 var(--text-xs)/1.4 "IBM Plex Mono", monospace;
@@ -468,12 +483,11 @@
     border-color: var(--muted);
   }
   .save-status {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     flex: 0 0 auto;
-    min-width: 11.5rem;
     color: var(--muted);
     font-size: var(--text-sm);
-    text-align: right;
     white-space: nowrap;
   }
   .save-status__retry {
@@ -484,7 +498,6 @@
   }
   .save-status::before {
     content: "●";
-    margin-right: var(--space-2);
     color: var(--ok);
   }
   .save-status.is-saving::before {
@@ -3243,18 +3256,6 @@
       max-width: none;
       width: 100%;
     }
-    .save-status {
-      display: none;
-    }
-    /* T101: keep background-save / failure visible on narrow chrome */
-    .save-status.is-saving,
-    .save-status.is-error {
-      display: inline-block;
-      width: 100%;
-      min-width: 0;
-      text-align: left;
-      white-space: normal;
-    }
     .topbar__actions {
       flex-wrap: wrap;
     }
@@ -3874,20 +3875,3 @@
   }
 }
 
-@layer components {
-  .share-badge {
-    cursor: help;
-    font-size: var(--text-md, 1rem);
-    line-height: 1;
-  }
-  .project-menu__share {
-    display: grid;
-    gap: var(--space-2);
-  }
-  .share-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    cursor: pointer;
-  }
-}

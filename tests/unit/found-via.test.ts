@@ -105,9 +105,9 @@ test("buildFoundViaForest nests under filtered parents only", () => {
   }
   const nested = buildFoundViaForest([parent, child, orphan]);
   if (
-    (nested.childrenByParent.get("p") ?? []).map((item) => item.id).join(
-      ",",
-    ) !== "c"
+    (nested.childrenByParent.get("p") ?? [])
+      .map((item) => item.id)
+      .join(",") !== "c"
   ) {
     throw new Error("Visible parent must nest its child");
   }
@@ -158,8 +158,8 @@ test("thought card keeps foundVia through card_added replay", () => {
     at: 200,
     card: child,
   });
-  const live = viewThrough(project, 1).cards.find((item) =>
-    item.id === childId
+  const live = viewThrough(project, 1).cards.find(
+    (item) => item.id === childId,
   );
   if (live?.role !== "thought" || live.foundVia !== parentId) {
     throw new Error("thought must keep foundVia on replay");

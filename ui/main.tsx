@@ -254,10 +254,12 @@ function SaveStatusLabel() {
   return (
     <span
       class={`save-status is-${status}`}
+      role="status"
       aria-live="polite"
+      title={label}
+      aria-label={label}
       data-testid="save-status"
     >
-      {label}
       {status === "error" && (
         <button
           type="button"
@@ -404,6 +406,30 @@ function TopBar() {
                 </button>
               </form>
               {shouldShowShareButton(location.hostname) && <ShareMenuItems />}
+              <button
+                type="button"
+                class="project-menu__action"
+                data-testid="export-btn"
+                role="menuitem"
+                onClick={() => {
+                  void exportProject();
+                  setProjectMenuOpen(false);
+                }}
+              >
+                {t("main.export")}
+              </button>
+              <button
+                type="button"
+                class="project-menu__action"
+                data-testid="import-btn"
+                role="menuitem"
+                onClick={() => {
+                  pickAndImportProject();
+                  setProjectMenuOpen(false);
+                }}
+              >
+                {t("main.import")}
+              </button>
               <div id="feedback-slot" />
               <small class="project-menu__version" data-testid="app-version">
                 {appTitle()}
@@ -424,22 +450,6 @@ function TopBar() {
       <div class="topbar__actions">
         <SaveStatusLabel />
         {shouldShowShareButton(location.hostname) && <ShareBadge />}
-        <button
-          type="button"
-          data-testid="export-btn"
-          onClick={() => {
-            void exportProject();
-          }}
-        >
-          {t("main.export")}
-        </button>
-        <button
-          type="button"
-          data-testid="import-btn"
-          onClick={pickAndImportProject}
-        >
-          {t("main.import")}
-        </button>
       </div>
     </header>
   );

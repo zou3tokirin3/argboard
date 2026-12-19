@@ -25,7 +25,9 @@ test("collectTagUsage counts and keeps first-seen order", () => {
     {},
   ]);
   if (
-    usage.length !== 2 || usage[0]?.name !== "十七" || usage[0]?.count !== 3
+    usage.length !== 2 ||
+    usage[0]?.name !== "十七" ||
+    usage[0]?.count !== 3
   ) {
     throw new Error(`unexpected usage: ${JSON.stringify(usage)}`);
   }
@@ -35,10 +37,7 @@ test("collectTagUsage counts and keeps first-seen order", () => {
 });
 
 test("buildTagSuggestions filters attached and offers create", () => {
-  const usage = collectTagUsage([
-    { tags: ["十七"] },
-    { tags: ["音声"] },
-  ]);
+  const usage = collectTagUsage([{ tags: ["十七"] }, { tags: ["音声"] }]);
   const { items, atLimit } = buildTagSuggestions("十七", usage, ["音声"]);
   if (atLimit) throw new Error("should not be at limit");
   if (items.length !== 1 || items[0]?.kind !== "existing") {
@@ -46,7 +45,8 @@ test("buildTagSuggestions filters attached and offers create", () => {
   }
   const created = buildTagSuggestions("新拠点", usage, []);
   if (
-    created.items.length !== 1 || created.items[0]?.kind !== "create" ||
+    created.items.length !== 1 ||
+    created.items[0]?.kind !== "create" ||
     created.items[0].name !== "新拠点"
   ) {
     throw new Error(`expected create: ${JSON.stringify(created.items)}`);
@@ -77,14 +77,14 @@ test("attachTag and detachTag round-trip", () => {
 test("replaceTag renames and merges with dedupe", () => {
   const renamed = replaceTag(["十七", "音声"], "十七", "17歳");
   if (
-    !renamed.changed || !renamed.tags || renamed.tags.join(",") !== "17歳,音声"
+    !renamed.changed ||
+    !renamed.tags ||
+    renamed.tags.join(",") !== "17歳,音声"
   ) {
     throw new Error(`rename failed: ${JSON.stringify(renamed)}`);
   }
   const merged = replaceTag(["十七", "音声"], "音声", "十七");
-  if (
-    !merged.changed || !merged.tags || merged.tags.join(",") !== "十七"
-  ) {
+  if (!merged.changed || !merged.tags || merged.tags.join(",") !== "十七") {
     throw new Error(`merge failed: ${JSON.stringify(merged)}`);
   }
   const missing = replaceTag(["十七"], "音声", "拠点");

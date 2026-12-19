@@ -15,12 +15,21 @@ test("serializes A and B, coalesces latest A, and delays the indicator", async (
   const queue = createPersistQueue({
     saveProject: async (snapshot) => {
       writes.push(snapshot);
-      if (writes.length === 1) await new Promise((resolve) => { release = resolve; });
+      if (writes.length === 1)
+        await new Promise((resolve) => {
+          release = resolve;
+        });
     },
     onStatus: (status) => statuses.push(status),
     onPendingChange: (value) => changes.push(value),
-    schedule: (fn, ms) => { assert.equal(ms, 450); tick = fn; return 1; },
-    cancel: () => { tick = undefined; },
+    schedule: (fn, ms) => {
+      assert.equal(ms, 450);
+      tick = fn;
+      return 1;
+    },
+    cancel: () => {
+      tick = undefined;
+    },
   });
   void queue.enqueue(a);
   await Promise.resolve();
@@ -33,7 +42,10 @@ test("serializes A and B, coalesces latest A, and delays the indicator", async (
   assert.equal(queue.getLatest(a.id), latest);
   release();
   await queue.flush();
-  assert.equal(writes.filter((snapshot) => snapshot.id === a.id).at(-1), latest);
+  assert.equal(
+    writes.filter((snapshot) => snapshot.id === a.id).at(-1),
+    latest,
+  );
   assert.ok(writes.includes(b));
   assert.deepEqual(changes, [true, false]);
   assert.equal(queue.hasUnsaved(), false);
@@ -52,7 +64,10 @@ test("failure keeps newest A, continues B, and retains error until retry", async
   const queue = createPersistQueue({
     saveProject: async (snapshot) => {
       writes.push(snapshot);
-      if (writes.length === 1) await new Promise((_, fail) => { reject = fail; });
+      if (writes.length === 1)
+        await new Promise((_, fail) => {
+          reject = fail;
+        });
     },
     onStatus: (status) => statuses.push(status),
     onPendingChange: (value) => changes.push(value),
@@ -67,9 +82,16 @@ test("failure keeps newest A, continues B, and retains error until retry", async
   assert.equal(queue.getLatest(a.id), latest);
   assert.equal(queue.hasUnsaved(), true);
   assert.deepEqual(changes, [true]);
-  assert.deepEqual(statuses.at(-1), { kind: "error", projectId: a.id, projectName: latest.name });
+  assert.deepEqual(statuses.at(-1), {
+    kind: "error",
+    projectId: a.id,
+    projectName: latest.name,
+  });
   await queue.retry(a.id);
-  assert.equal(writes.filter((snapshot) => snapshot.id === a.id).at(-1), latest);
+  assert.equal(
+    writes.filter((snapshot) => snapshot.id === a.id).at(-1),
+    latest,
+  );
   assert.deepEqual(changes, [true, false]);
   assert.deepEqual(statuses.at(-1), { kind: "idle" });
 });
@@ -82,25 +104,39 @@ test("each save waits for its own indicator delay", async () => {
   let releaseA;
   let releaseB;
   let startedB;
-  const bStarted = new Promise((resolve) => { startedB = resolve; });
+  const bStarted = new Promise((resolve) => {
+    startedB = resolve;
+  });
   const queue = createPersistQueue({
     saveProject: async (snapshot) => {
       if (snapshot.id === a.id) {
-        await new Promise((resolve) => { releaseA = resolve; });
+        await new Promise((resolve) => {
+          releaseA = resolve;
+        });
       } else {
         startedB();
-        await new Promise((resolve) => { releaseB = resolve; });
+        await new Promise((resolve) => {
+          releaseB = resolve;
+        });
       }
     },
     onStatus: (status) => statuses.push(status),
-    schedule: (fn, ms) => { assert.equal(ms, 450); timers.add(fn); return fn; },
-    cancel: (timer) => { timers.delete(timer); },
+    schedule: (fn, ms) => {
+      assert.equal(ms, 450);
+      timers.add(fn);
+      return fn;
+    },
+    cancel: (timer) => {
+      timers.delete(timer);
+    },
   });
   void queue.enqueue(a);
   await Promise.resolve();
   void queue.enqueue(b);
   [...timers][0]();
-  assert.deepEqual(statuses, [{ kind: "saving", projectId: a.id, projectName: a.name }]);
+  assert.deepEqual(statuses, [
+    { kind: "saving", projectId: a.id, projectName: a.name },
+  ]);
   releaseA();
   await bStarted;
   assert.equal(timers.size, 1);

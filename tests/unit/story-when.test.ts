@@ -143,7 +143,7 @@ test("hasStoryWhen and formatStoryWhenLabel cover point and span", () => {
   }
   if (
     formatStoryWhenLabel({ storyWhen: "12:34", storyUntil: "20min" }) !==
-      "12:34–20min"
+    "12:34–20min"
   ) {
     throw new Error("span label");
   }

@@ -7,11 +7,7 @@ import {
 } from "../../ui/story-when.ts";
 import type { Card, Link } from "../../ui/types.ts";
 
-function card(
-  id: string,
-  title: string,
-  patch: Partial<Card> = {},
-): Card {
+function card(id: string, title: string, patch: Partial<Card> = {}): Card {
   return { id, title, foundAt: 1, ...patch };
 }
 
@@ -27,12 +23,14 @@ test("laneMemberCards: n-hop timed cards only", () => {
     { from: "person", to: "b" },
     { from: "b", to: "far" },
   ];
-  const one = laneMemberCards(links, cards, "person", 1).map((c) => c.id)
+  const one = laneMemberCards(links, cards, "person", 1)
+    .map((c) => c.id)
     .toSorted();
   if (one.join(",") !== "a") {
     throw new Error(`1 hop: ${one.join(",")}`);
   }
-  const two = laneMemberCards(links, cards, "person", 2).map((c) => c.id)
+  const two = laneMemberCards(links, cards, "person", 2)
+    .map((c) => c.id)
     .toSorted();
   if (two.join(",") !== "a,far") {
     throw new Error(`2 hop: ${two.join(",")}`);
@@ -44,9 +42,7 @@ test("laneMemberCards: excludes origin", () => {
     card("person", "山田", { storyWhen: "12:00" }),
     card("a", "短波", { storyWhen: "23:17" }),
   ];
-  const links: Pick<Link, "from" | "to">[] = [
-    { from: "person", to: "a" },
-  ];
+  const links: Pick<Link, "from" | "to">[] = [{ from: "person", to: "a" }];
   const ids = laneMemberCards(links, cards, "person", 1).map((c) => c.id);
   if (ids.join(",") !== "a") {
     throw new Error(`origin must be excluded: ${ids.join(",")}`);

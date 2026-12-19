@@ -7,7 +7,13 @@ for (const hostname of ["argboard.github.io", "GITHUB.IO", "team.github.io."]) {
     assert.equal(shouldShowShareButton(hostname), false);
   });
 }
-for (const hostname of ["argboard.workers.dev", "localhost", "127.0.0.1", "[::1]", "github.io.example.test"]) {
+for (const hostname of [
+  "argboard.workers.dev",
+  "localhost",
+  "127.0.0.1",
+  "[::1]",
+  "github.io.example.test",
+]) {
   test(`share button remains visible: ${hostname}`, () => {
     assert.equal(shouldShowShareButton(hostname), true);
   });

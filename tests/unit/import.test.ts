@@ -38,7 +38,11 @@ test("parseProjectJson rejects unsupported version", () => {
 
 test("parseProjectJson always strips shared room credentials and pending operations", () => {
   const source = createDemoProject(1);
-  source.share = { room: "a".repeat(22), seq: 3, pending: [{ oid: "x:1", op: { k: "name", v: "pending" } }] };
+  source.share = {
+    room: "a".repeat(22),
+    seq: 3,
+    pending: [{ oid: "x:1", op: { k: "name", v: "pending" } }],
+  };
   const parsed = parseProjectJson(JSON.stringify(source));
   assert.equal(Object.hasOwn(parsed, "share"), false);
   const { share, ...expected } = source;
