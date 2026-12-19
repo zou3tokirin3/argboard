@@ -1,4 +1,4 @@
-@layer base, tokens, components;
+@layer base, tokens, components, mobile;
 
 @layer tokens {
   :root {
@@ -3770,6 +3770,107 @@
     .image-overlay__head button {
       min-width: var(--tap);
       min-height: var(--tap);
+    }
+  }
+}
+
+/*
+ * mobile layer: 後ろの layer なので specificity に関係なく勝つ。
+ * 既存コンポーネントの寸法を小画面・タッチ向けに上書きするだけに使う。
+ */
+@layer mobile {
+  .project-menu__version {
+    color: var(--muted);
+    font: 500 var(--text-xs)/1.4 "IBM Plex Mono", monospace;
+    text-align: right;
+  }
+
+  /* タッチ: 操作要素は 44px 以上 */
+  @media (pointer: coarse) {
+    button,
+    summary,
+    select,
+    [role="button"],
+    .skip-link {
+      min-height: var(--tap);
+    }
+    button,
+    [role="button"] {
+      min-width: var(--tap);
+    }
+    input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]) {
+      min-height: var(--tap);
+    }
+    input[type="checkbox"],
+    input[type="radio"] {
+      width: 22px;
+      height: 22px;
+    }
+    .image-enlarge-btn,
+    .image-enlarge-badge {
+      width: var(--tap);
+      height: var(--tap);
+    }
+    .stream-card__main {
+      min-height: var(--tap);
+    }
+    .capture__submit-sr {
+      min-height: 0;
+      min-width: 0;
+    }
+  }
+
+  @media (max-width: 800px) {
+    /* iOS は 16px 未満の入力欄で勝手にズームするので避ける */
+    input,
+    select,
+    textarea {
+      font-size: max(16px, 1em);
+    }
+    html,
+    body {
+      overflow-x: hidden;
+    }
+    /* アドレスバーの出入りでずれない高さ */
+    .stream {
+      min-height: calc(100dvh - 130px);
+    }
+    .image-overlay {
+      height: 45dvh;
+    }
+    .app-shell:has(.image-overlay) .inspector {
+      inset: 45dvh 0 0 0;
+    }
+    .topbar {
+      gap: var(--space-1);
+    }
+    .topbar__actions {
+      gap: var(--space-2);
+    }
+    /* フィルタ: 折り返さず横にスワイプ */
+    .stream__filters {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+    }
+    .stream__filter-group {
+      flex: 0 0 auto;
+    }
+    .icon-tip__bubble {
+      max-width: min(220px, calc(100vw - 24px));
+    }
+    .inspector,
+    .lane-panel,
+    .right-panel-b,
+    .capture-block {
+      max-width: 100%;
+      min-width: 0;
+    }
+    .capture__story-when,
+    .capture__story-until {
+      min-width: 0;
+      flex: 1 1 120px;
     }
   }
 }
