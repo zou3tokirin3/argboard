@@ -1,7 +1,16 @@
 import { t } from "../src/i18n/index.ts";
+import { dimsForCardId } from "./node-size.ts";
 import { hasStoryWhen } from "./story-when.ts";
+import { FRAME_TITLE_MAX, isFrame } from "./sync.ts";
 import { normalizeTag } from "./tags.ts";
-import type { Board, Card, Link, Project, ProjectEvent } from "./types.ts";
+import type {
+  Board,
+  Card,
+  Frame,
+  Link,
+  Project,
+  ProjectEvent,
+} from "./types.ts";
 
 /** Session focus origin (T018 card / T033 tag). Not persisted. */
 export type FocusOrigin =
@@ -660,6 +669,120 @@ export function foundViaAncestorChain(
   return chain;
 }
 
+/** Build a frame that the room server will accept. */
+export function createFrame(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  title: string,
+): Frame {
+  return {
+    id: crypto.randomUUID(),
+    x,
+    y,
+    w: Math.max(1, w),
+    h: Math.max(1, h),
+    title: title.slice(0, FRAME_TITLE_MAX),
+  };
+}
+
+export function applyAddFrame(project: Project, frame: Frame): Project {
+  return withMainBoard(project, (board) => ({
+    ...board,
+    frames: [...(board.frames ?? []), frame],
+  }));
+}
+
+/** Null when the frame is gone, or the patch changes nothing or is invalid. */
+export function applyUpdateFrame(
+  project: Project,
+  frameId: string,
+  patch: Partial<Omit<Frame, "id">>,
+): Project | null {
+  const current = project.boards[0]?.frames?.find((f) => f.id === frameId);
+  if (!current) return null;
+  const next = { ...current, ...patch, id: frameId };
+  next.title = next.title.slice(0, FRAME_TITLE_MAX);
+  if (!isFrame(next) || JSON.stringify(next) === JSON.stringify(current))
+    return null;
+  return withMainBoard(project, (board) => ({
+    ...board,
+    frames: board.frames!.map((f) => (f.id === frameId ? next : f)),
+  }));
+}
+
+/** Remove the frame only. Cards and links stay. */
+export function applyDeleteFrame(
+  project: Project,
+  frameId: string,
+): Project | null {
+  if (!project.boards[0]?.frames?.some((f) => f.id === frameId)) return null;
+  return withMainBoard(project, (board) => ({
+    ...board,
+    frames: board.frames!.filter((f) => f.id !== frameId),
+  }));
+}
+
+type Origins = Record<string, { x: number; y: number }>;
+export type FrameMove = { frames: Origins; cards: Origins };
+
+/**
+ * Decide what travels with a frame, once, when the move starts: cards whose
+ * center is inside, and frames lying entirely inside (docs/frame-ux.md §4.2).
+ */
+export function captureFrameMove(
+  project: Project,
+  frameId: string,
+): FrameMove | null {
+  const board = project.boards[0];
+  const frame = board?.frames?.find((f) => f.id === frameId);
+  if (!board || !frame) return null;
+  const right = frame.x + frame.w;
+  const bottom = frame.y + frame.h;
+  const move: FrameMove = { frames: {}, cards: {} };
+  for (const f of board.frames!) {
+    if (
+      f.id === frameId ||
+      (f.x >= frame.x &&
+        f.y >= frame.y &&
+        f.x + f.w <= right &&
+        f.y + f.h <= bottom)
+    )
+      move.frames[f.id] = { x: f.x, y: f.y };
+  }
+  for (const cardId of board.cardIds) {
+    const pos = board.positions[cardId];
+    if (!pos) continue;
+    const dims = dimsForCardId(cardId, project.cards);
+    const cx = pos.x + dims.w / 2;
+    const cy = pos.y + dims.h / 2;
+    if (cx >= frame.x && cx <= right && cy >= frame.y && cy <= bottom)
+      move.cards[cardId] = pos;
+  }
+  return move;
+}
+
+/** Offset everything captured. Anything removed since then is skipped. */
+export function applyFrameMove(
+  project: Project,
+  move: FrameMove,
+  dx: number,
+  dy: number,
+): Project {
+  return withMainBoard(project, (board) => {
+    const positions = { ...board.positions };
+    for (const [id, origin] of Object.entries(move.cards)) {
+      if (positions[id]) positions[id] = { x: origin.x + dx, y: origin.y + dy };
+    }
+    const frames = (board.frames ?? []).map((f) => {
+      const origin = move.frames[f.id];
+      return origin ? { ...f, x: origin.x + dx, y: origin.y + dy } : f;
+    });
+    return { ...board, positions, frames };
+  });
+}
+
 export function parseProjectJson(text: string): Project {
   let data: unknown;
   try {
@@ -681,7 +804,18 @@ export function parseProjectJson(text: string): Project {
   )
     throw new Error(t("project.import.unsupported"));
   const { share: _, ...project } = data as Project;
-  return project;
+  return {
+    ...project,
+    boards: project.boards.map((board) => {
+      if (board?.frames === undefined) return board;
+      const seen = new Set<string>();
+      // Keep the first of a repeated id: that is the one `diffOps` sends.
+      const frames = (Array.isArray(board.frames) ? board.frames : []).filter(
+        (f) => isFrame(f) && !seen.has(f.id) && !!seen.add(f.id),
+      );
+      return { ...board, frames };
+    }),
+  };
 }
 
 function withMainBoard(

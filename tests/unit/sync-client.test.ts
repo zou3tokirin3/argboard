@@ -201,3 +201,24 @@ test("push batches also respect the existing 256 KiB UTF-8 message limit", () =>
   assert.equal(a.value.name, b.value.name);
   assert.deepEqual(a.value.share.pending, []);
 }));
+
+for (const hadFrames of [false, true]) test(`frame ops skipped by an older client are read again (frames kept=${hadFrames})`, () => withPeers(({ a, b, drain, messages }) => {
+  seed(a, b, drain);
+  const v = { id: "f", x: 0, y: 0, w: 10, h: 10, title: "t" };
+  if (hadFrames) { a.edit({ k: "frame", id: "f", v }); a.controller.flush(); drain(); }
+  b.controller.close();
+  const before = structuredClone(b.value);
+  a.edit({ k: "frame", id: "f", v: { ...v, title: "renamed" } });
+  a.controller.flush(); drain();
+  // The older client keeps unknown fields, ignores the op and advances seq only.
+  b.value = { ...before, share: { ...before.share, seq: a.value.share.seq } };
+  let from = messages.length;
+  b.connect(); drain();
+  assert.deepEqual(messages.slice(from).map(m => m.since), [a.value.share.seq, 0]);
+  assert.deepEqual(b.value.boards[0].frames, a.value.boards[0].frames);
+  assert.equal(b.value.share.frameSeq, b.value.share.seq);
+  b.controller.close();
+  from = messages.length;
+  b.connect(); drain();
+  assert.deepEqual(messages.slice(from).map(m => m.since), [b.value.share.seq]);
+}));

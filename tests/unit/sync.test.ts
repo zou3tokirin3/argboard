@@ -140,7 +140,7 @@ test("validation: room entropy/format, bytes, kinds, field types, duplicate oid 
 });
 
 test("unknown op kinds are relayed by the server and ignored by clients", () => {
-  const unknown = { k: "frame", id: "f1", v: { x: 1 } };
+  const unknown = { k: "future", id: "f1", v: { x: 1 } };
   const server = new MemoryRoom(), a = new Client("a");
   const rows = server.push([{ oid: "n:1", op: unknown }]);
   assert.deepEqual(rows[0].op, unknown);

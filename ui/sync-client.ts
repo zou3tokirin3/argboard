@@ -14,7 +14,11 @@ export function connectRoom(
     ready = false,
     delay = 500;
   let base = read(),
-    replay = base.share!.pending.length > 0;
+    // An older client may have skipped frame ops yet counted them as received
+    // (see `frameSeq`), so read the room from the start.
+    replay =
+      base.share!.pending.length > 0 ||
+      base.share!.seq !== (base.share!.frameSeq ?? 0);
   let catchup: OrderedOp[] = [],
     sent = new Set<string>();
   const flush = () => {
@@ -87,6 +91,7 @@ export function connectRoom(
                   ...b,
                   cardIds: [],
                   positions: {},
+                  frames: [],
                 })),
               };
               local = { ...local, share: { ...local.share!, seq: 0 } };

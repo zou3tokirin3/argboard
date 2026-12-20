@@ -73,7 +73,16 @@ export type ProjectEvent =
   | { type: "found_via_cleared"; at: number; cardId: string };
 
 export type Project = {
-  share?: { room: string; seq: number; pending: import("./sync.ts").SyncOp[] };
+  share?: {
+    room: string;
+    seq: number;
+    /**
+     * `seq` as last written by a frame-aware client. Older clients keep this
+     * and advance `seq` alone, so a difference means frame ops were skipped.
+     */
+    frameSeq?: number;
+    pending: import("./sync.ts").SyncOp[];
+  };
   version: 1;
   id: string;
   name: string;
@@ -125,12 +134,28 @@ export type Link = {
   createdAt: number;
 };
 
+/**
+ * Named rectangle on the board. It holds no card list: a card belongs when its
+ * center is inside (docs/frame-ux.md §4.1). Same coordinates as `positions`.
+ */
+export type Frame = {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** May be empty. */
+  title: string;
+};
+
 export type Board = {
   id: string;
   name: string;
   cardIds: string[];
   positions: Record<string, { x: number; y: number }>;
   viewport?: { x: number; y: number; zoom: number };
+  /** Omit = no frame-aware client has read this board yet. */
+  frames?: Frame[];
 };
 
 /** Drag payload when placing a stream card onto the board. */
