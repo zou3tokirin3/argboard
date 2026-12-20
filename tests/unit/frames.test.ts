@@ -11,7 +11,14 @@ import {
   createFrame,
   parseProjectJson,
 } from "../../ui/project.ts";
-import { applyOp, diffOps, receiveOps, stripForShare } from "../../ui/sync.ts";
+import {
+  applyOp,
+  diffOps,
+  isEntityId,
+  keepFrameColor,
+  receiveOps,
+  stripForShare,
+} from "../../ui/sync.ts";
 
 const frame = (id, x, y, w, h) => ({ id, x, y, w, h, title: id });
 
@@ -62,7 +69,8 @@ test("server accepts valid frame ops and rejects broken ones", () => {
     ...ok,
     color: "sand",
   });
-  assert.throws(() => push({ ...ok, color: "blue" }));
+  assert.deepEqual(push({ ...ok, color: "blue" }).ops[0].op.v, ok);
+  assert.deepEqual(push(ok).ops[0].op.v, ok);
   assert.equal(push(null).ops[0].op.v, null);
   push({ ...ok, title: "x".repeat(200) });
   for (const bad of [
@@ -120,4 +128,53 @@ test("import keeps valid frames and drops broken ones", () => {
     assert.deepEqual(read([{ ...ok, id }]), []);
   assert.deepEqual(read("broken"), []);
   assert.equal(read(undefined), undefined);
+});
+
+test("older screens still accept frames that carry a color", () => {
+  const ok = { ...frame("f", 0, 0, 1, 1), color: "sand" };
+  const oldIsFrame = (v) => {
+    if (!v || typeof v !== "object") return false;
+    return (
+      isEntityId(v.id) &&
+      [v.x, v.y, v.w, v.h].every(Number.isFinite) &&
+      v.w > 0 &&
+      v.h > 0 &&
+      typeof v.title === "string" &&
+      v.title.length <= 200
+    );
+  };
+  assert.equal(oldIsFrame(ok), true);
+  assert.equal(oldIsFrame(frame("f", 0, 0, 1, 1)), true);
+});
+
+test("renaming a colored frame keeps the color for later sync", () => {
+  const colored = { ...frame("f", 0, 0, 10, 10), color: "clay" };
+  const added = applyAddFrame(createDemoProject(1), colored);
+  const renamed = applyUpdateFrame(added, "f", { title: "new" });
+  assert.equal(renamed.boards[0].frames[0].color, "clay");
+  const ops = diffOps(added, renamed);
+  assert.equal(ops[0].v.color, "clay");
+});
+
+test("server keeps the last color when an older screen omits it", () => {
+  const previous = {
+    k: "frame",
+    id: "f",
+    v: { ...frame("f", 0, 0, 10, 10), color: "moss" },
+  };
+  const omitted = {
+    k: "frame",
+    id: "f",
+    v: { ...frame("f", 1, 2, 10, 10), title: "moved" },
+  };
+  assert.deepEqual(keepFrameColor(omitted, previous).v, {
+    ...omitted.v,
+    color: "moss",
+  });
+  assert.deepEqual(
+    keepFrameColor({ ...omitted, v: { ...omitted.v, color: "sand" } }, previous)
+      .v.color,
+    "sand",
+  );
+  assert.equal(keepFrameColor(omitted, { ...previous, v: null }).v.color, undefined);
 });
