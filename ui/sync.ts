@@ -88,6 +88,8 @@ export function applyOp(project: Project, op: Op): Project {
         return next;
       }),
     };
+  // Ops from newer clients (unknown `k`) are ignored so old clients keep working.
+  if (op.k !== "pos") return project;
   const board = project.boards[0];
   if (!board) return project;
   const positions = { ...board.positions };

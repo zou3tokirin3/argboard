@@ -120,7 +120,7 @@ test("validation: room entropy/format, bytes, kinds, field types, duplicate oid 
   for (const raw of [" ".repeat(262145), '"' + "あ".repeat(90000) + '"', "no-json", "null", new ArrayBuffer(1)]) assert.throws(() => parseMessage(raw));
   const push = op => JSON.stringify({ t: "push", ops: [{ oid: "o:1", op }] });
   for (const op of [
-    { k: "wat", id: "x", v: null }, { k: "name", v: "x".repeat(20001) },
+    { k: "name", v: "x".repeat(20001) },
     { k: "pos", id: "x", v: { x: "2", y: 1 } },
     { k: "cf", id: "x", f: "image", v: "blob" },
     { k: "cf", id: "x", f: "__proto__", v: null },
@@ -137,6 +137,20 @@ test("validation: room entropy/format, bytes, kinds, field types, duplicate oid 
   assert.equal(sequenceOps(batch, 50000, () => first[0]).length, 1);
   assert.throws(() => sequenceOps([{ oid: "new", op: { k: "name", v: "full" } }], 50000, () => undefined));
   assert.throws(() => sequenceOps([...batch, { oid: "s:2", op: { k: "name", v: "two" } }], 0, () => undefined, 1));
+});
+
+test("unknown op kinds are relayed by the server and ignored by clients", () => {
+  const unknown = { k: "frame", id: "f1", v: { x: 1 } };
+  const server = new MemoryRoom(), a = new Client("a");
+  const rows = server.push([{ oid: "n:1", op: unknown }]);
+  assert.deepEqual(rows[0].op, unknown);
+  a.p = { ...a.p, boards: [{ ...a.p.boards[0], positions: { f1: { x: 5, y: 5 } }, cardIds: ["f1"] }] };
+  a.base = structuredClone(a.p);
+  const before = structuredClone(a.p);
+  assert.deepEqual(applyOp(a.p, unknown), before);
+  a.receive(rows);
+  assert.deepEqual(content(a.p), content(before));
+  assert.equal(a.p.share.seq, 1);
 });
 
 test("set ops are idempotent and keep input immutable; personal state survives receive", () => {
