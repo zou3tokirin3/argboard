@@ -188,6 +188,8 @@ type IconButtonProps = {
   onClick: () => void;
   disabled?: boolean;
   title?: string;
+  viewBox?: string;
+  strokeWidth?: number;
 };
 
 function IconButton(props: IconButtonProps) {
@@ -201,12 +203,12 @@ function IconButton(props: IconButtonProps) {
       aria-label={props.label}
       title={props.title ?? props.label}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
+      <svg viewBox={props.viewBox ?? "0 0 16 16"} aria-hidden="true">
         <path
           d={props.path}
           fill="none"
           stroke="currentColor"
-          stroke-width="1.8"
+          stroke-width={props.strokeWidth ?? 1.8}
           stroke-linecap="round"
           stroke-linejoin="round"
         />
@@ -841,41 +843,29 @@ function FocusFloat(props: {
             onClick={() => clearFocusView()}
             path="M4 4l8 8M12 4l-8 8"
           />
-          <button
-            type="button"
-            class="board__focus-enter"
-            data-testid="story-chrono-set"
-            aria-label={t("lane.label")}
-            title={t("board.chrono.tip")}
-            onClick={() => void openStoryChrono(barAnchorId)}
-          >
-            {t("lane.label")}
-          </button>
         </>
       ) : (
-        <>
-          <button
-            type="button"
-            class="board__focus-enter"
-            data-testid="focus-set"
-            aria-label={t("board.focus.enter")}
-            title={t("board.focus.enter.tip")}
-            onClick={() => setFocusView(barAnchorId)}
-          >
-            {t("board.focus.enter")}
-          </button>
-          <button
-            type="button"
-            class="board__focus-enter"
-            data-testid="story-chrono-set"
-            aria-label={t("lane.label")}
-            title={t("board.chrono.tip")}
-            onClick={() => void openStoryChrono(barAnchorId)}
-          >
-            {t("lane.label")}
-          </button>
-        </>
+        <IconButton
+          class="board__focus-icon"
+          testId="focus-set"
+          label={t("board.focus.enter")}
+          title={t("board.focus.enter.tip")}
+          onClick={() => setFocusView(barAnchorId)}
+          viewBox="0 0 24 24"
+          strokeWidth={2.4}
+          path="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 12h1M20 12h1M12 3v1M12 20v1M5.6 5.6l.7.7M17.7 17.7l.7.7M17.7 5.6l-.7.7M5.6 18.4l.7-.7"
+        />
       )}
+      <IconButton
+        class="board__focus-icon"
+        testId="story-chrono-set"
+        label={t("lane.label")}
+        title={t("board.chrono.tip")}
+        onClick={() => void openStoryChrono(barAnchorId)}
+        viewBox="0 0 24 24"
+        strokeWidth={2.4}
+        path="M3 6h18M3 10h12M3 14h8M3 18h5"
+      />
     </div>
   );
 }
