@@ -73,7 +73,16 @@ export type ProjectEvent =
   | { type: "found_via_cleared"; at: number; cardId: string };
 
 export type Project = {
-  share?: { room: string; seq: number; pending: import("./sync.ts").SyncOp[] };
+  share?: {
+    room: string;
+    seq: number;
+    /**
+     * `seq` as last written by a frame-aware client. Older clients keep this
+     * and advance `seq` alone, so a difference means frame ops were skipped.
+     */
+    frameSeq?: number;
+    pending: import("./sync.ts").SyncOp[];
+  };
   version: 1;
   id: string;
   name: string;

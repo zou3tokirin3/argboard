@@ -202,21 +202,21 @@ test("push batches also respect the existing 256 KiB UTF-8 message limit", () =>
   assert.deepEqual(a.value.share.pending, []);
 }));
 
-test("a board last read without frame support is rebuilt from the start once", () => withPeers(({ a, b, drain, messages }) => {
+for (const hadFrames of [false, true]) test(`frame ops skipped by an older client are read again (frames kept=${hadFrames})`, () => withPeers(({ a, b, drain, messages }) => {
   seed(a, b, drain);
   const v = { id: "f", x: 0, y: 0, w: 10, h: 10, title: "t" };
-  a.edit({ k: "frame", id: "f", v });
-  a.controller.flush(); drain();
-  assert.deepEqual(b.value.boards[0].frames, [v]);
-  // An old client counted the frame op as received but kept nothing, or treated it as a card position.
+  if (hadFrames) { a.edit({ k: "frame", id: "f", v }); a.controller.flush(); drain(); }
   b.controller.close();
-  const { frames: _, ...board } = b.value.boards[0];
-  b.value = { ...b.value, boards: [{ ...board, cardIds: ["f"], positions: { f: { x: 1, y: 1 } } }] };
+  const before = structuredClone(b.value);
+  a.edit({ k: "frame", id: "f", v: { ...v, title: "renamed" } });
+  a.controller.flush(); drain();
+  // The older client keeps unknown fields, ignores the op and advances seq only.
+  b.value = { ...before, share: { ...before.share, seq: a.value.share.seq } };
   let from = messages.length;
   b.connect(); drain();
-  assert.deepEqual(messages.slice(from).map(m => m.since), [b.value.share.seq, 0]);
-  assert.deepEqual(b.value.boards[0].frames, [v]);
-  assert.deepEqual(b.value.boards[0].positions, {});
+  assert.deepEqual(messages.slice(from).map(m => m.since), [a.value.share.seq, 0]);
+  assert.deepEqual(b.value.boards[0].frames, a.value.boards[0].frames);
+  assert.equal(b.value.share.frameSeq, b.value.share.seq);
   b.controller.close();
   from = messages.length;
   b.connect(); drain();

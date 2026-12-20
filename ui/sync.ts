@@ -24,14 +24,19 @@ export const randomRoom = () =>
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replaceAll("=", "");
+/** Ids used as object keys or sent to the room server. */
+export const isEntityId = (v: unknown): v is string =>
+  typeof v === "string" &&
+  v.length > 0 &&
+  v.length <= 100 &&
+  !["__proto__", "constructor", "prototype"].includes(v);
 export const FRAME_TITLE_MAX = 200;
 /** Shared by the server check and file import. */
 export function isFrame(v: unknown): v is Frame {
   if (!v || typeof v !== "object") return false;
   const f = v as Record<string, unknown>;
   return (
-    typeof f.id === "string" &&
-    f.id.length > 0 &&
+    isEntityId(f.id) &&
     [f.x, f.y, f.w, f.h].every(Number.isFinite) &&
     (f.w as number) > 0 &&
     (f.h as number) > 0 &&
@@ -168,7 +173,7 @@ export function receiveOps(
     boards: local.boards.map((b, i) =>
       i ? b : { ...b, positions, cardIds, ...(frames && { frames }) },
     ),
-    share: { ...share, seq, pending },
+    share: { ...share, seq, frameSeq: seq, pending },
   };
   return [base, next];
 }

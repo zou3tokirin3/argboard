@@ -808,9 +808,11 @@ export function parseProjectJson(text: string): Project {
     ...project,
     boards: project.boards.map((board) => {
       if (board?.frames === undefined) return board;
-      const frames = Array.isArray(board.frames)
-        ? board.frames.filter(isFrame)
-        : [];
+      const seen = new Set<string>();
+      // Keep the first of a repeated id: that is the one `diffOps` sends.
+      const frames = (Array.isArray(board.frames) ? board.frames : []).filter(
+        (f) => isFrame(f) && !seen.has(f.id) && !!seen.add(f.id),
+      );
       return { ...board, frames };
     }),
   };

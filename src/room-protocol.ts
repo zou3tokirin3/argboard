@@ -1,4 +1,10 @@
-import { isFrame, type Op, type OrderedOp, type SyncOp } from "../ui/sync.ts";
+import {
+  isEntityId,
+  isFrame,
+  type Op,
+  type OrderedOp,
+  type SyncOp,
+} from "../ui/sync.ts";
 import type { Card, Link } from "../ui/types.ts";
 
 export { roomValid } from "../ui/sync.ts";
@@ -7,10 +13,7 @@ const obj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 const str = (v: unknown, n = 20000): v is string =>
   typeof v === "string" && v.length <= n;
-const id = (v: unknown): v is string =>
-  str(v, 100) &&
-  v.length > 0 &&
-  !["__proto__", "constructor", "prototype"].includes(v);
+const id = isEntityId;
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 const oneOf =
   (...values: string[]) =>

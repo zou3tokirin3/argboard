@@ -2,13 +2,6 @@ import { t } from "../src/i18n/index.ts";
 import { type OrderedOp, receiveOps, type SyncOp } from "./sync.ts";
 import type { Project } from "./types.ts";
 
-/** Records that the main board has been read with frame support. */
-function markFrameAware(p: Project): Project {
-  const [main, ...rest] = p.boards;
-  if (!main || main.frames) return p;
-  return { ...p, boards: [{ ...main, frames: [] }, ...rest] };
-}
-
 /** One active project; switching closes the socket and cancels reconnects. */
 export function connectRoom(
   read: () => Project,
@@ -21,11 +14,11 @@ export function connectRoom(
     ready = false,
     delay = 500;
   let base = read(),
-    // A board without `frames` was last read by a client that skipped frame ops
-    // yet counted them as received, so read the room from the start once.
+    // An older client may have skipped frame ops yet counted them as received
+    // (see `frameSeq`), so read the room from the start.
     replay =
       base.share!.pending.length > 0 ||
-      (base.share!.seq > 0 && !base.boards[0]?.frames);
+      base.share!.seq !== (base.share!.frameSeq ?? 0);
   let catchup: OrderedOp[] = [],
     sent = new Set<string>();
   const flush = () => {
@@ -104,8 +97,6 @@ export function connectRoom(
               local = { ...local, share: { ...local.share!, seq: 0 } };
             }
             [base, local] = receiveOps(base, local, catchup);
-            base = markFrameAware(base);
-            local = markFrameAware(local);
             write(local);
             replay = false;
             catchup = [];

@@ -108,6 +108,9 @@ test("import keeps valid frames and drops broken ones", () => {
       JSON.stringify({ ...p, boards: [{ ...p.boards[0], frames }] }),
     ).boards[0].frames;
   assert.deepEqual(read([ok, null, { ...ok, w: -1 }]), [ok]);
+  assert.deepEqual(read([ok, { ...ok, x: 9 }]), [ok]);
+  for (const id of ["__proto__", "constructor", "prototype", "x".repeat(101)])
+    assert.deepEqual(read([{ ...ok, id }]), []);
   assert.deepEqual(read("broken"), []);
   assert.equal(read(undefined), undefined);
 });
