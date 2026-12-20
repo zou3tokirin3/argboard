@@ -229,7 +229,29 @@ function overlapsRect(
   );
 }
 
-/** 名前と重なるバーは、名前の上か下へずらして両方押せるようにする。 */
+function movedRect(
+  base: { left: number; right: number; top: number; bottom: number },
+  dy: number,
+) {
+  return {
+    left: base.left,
+    right: base.right,
+    top: base.top + dy,
+    bottom: base.bottom + dy,
+  };
+}
+
+function insideCanvas(
+  rect: { top: number; bottom: number },
+  canvasRect: DOMRect,
+) {
+  return (
+    rect.top >= canvasRect.top + LABEL_CLEAR &&
+    rect.bottom <= canvasRect.bottom - LABEL_CLEAR
+  );
+}
+
+/** 名前と重なるバーは、ずらしたあともどの名前とも重ならず画面内に残る位置へ動かす。 */
 function shiftClearOfFrameLabels(
   canvas: HTMLElement,
   el: HTMLElement,
@@ -243,15 +265,28 @@ function shiftClearOfFrameLabels(
     top: rect.top - current.y,
     bottom: rect.bottom - current.y,
   };
-  const hits = [...canvas.querySelectorAll(".frame-label")]
-    .map((node) => node.getBoundingClientRect())
-    .filter((label) => overlapsRect(base, label));
-  if (hits.length === 0) return NO_SHIFT;
-  const topMost = Math.min(...hits.map((label) => label.top));
-  const bottomMost = Math.max(...hits.map((label) => label.bottom));
-  const up = topMost - LABEL_CLEAR - base.bottom;
-  if (base.top + up >= canvasRect.top + LABEL_CLEAR) return { x: 0, y: up };
-  return { x: 0, y: bottomMost + LABEL_CLEAR - base.top };
+  const labels = [...canvas.querySelectorAll(".frame-label")].map((node) =>
+    node.getBoundingClientRect(),
+  );
+  if (labels.every((label) => !overlapsRect(base, label))) return NO_SHIFT;
+  const candidates = labels.flatMap((label) => [
+    label.top - LABEL_CLEAR - base.bottom,
+    label.bottom + LABEL_CLEAR - base.top,
+  ]);
+  const clear = candidates
+    .map((y) => ({ y, rect: movedRect(base, y) }))
+    .filter(
+      ({ rect: next }) =>
+        insideCanvas(next, canvasRect) &&
+        labels.every((label) => !overlapsRect(next, label)),
+    )
+    .sort((a, b) => Math.abs(a.y) - Math.abs(b.y) || a.y - b.y);
+  if (clear[0]) return { x: 0, y: clear[0].y };
+  const dy = Math.min(
+    Math.max(0, canvasRect.top + LABEL_CLEAR - base.top),
+    canvasRect.bottom - LABEL_CLEAR - base.bottom,
+  );
+  return { x: 0, y: dy };
 }
 
 function useShiftClearOfLabels(

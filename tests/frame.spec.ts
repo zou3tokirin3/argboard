@@ -468,7 +468,7 @@ test("frame name stays clickable under the selection bar and thread label bar", 
     await page.getByTestId("focus-set").click();
     await expect(page.getByTestId("focus-clear")).toBeVisible();
     await page.getByTestId("focus-clear").click();
-    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await expect(page.getByTestId("board-focus")).toBeVisible();
     await label.click();
     await expect(page.getByTestId("frame-handle-se")).toBeVisible();
     await expect(page.getByTestId("board-focus")).toHaveCount(0);
@@ -605,6 +605,120 @@ test("selected frame handle stays grabbable under another frame name", async ({
     )!;
     expect(resized.w - before.w).toBeCloseTo(40);
     expect(resized.h - before.h).toBeCloseTo(20);
+  } finally {
+    server.kill();
+  }
+});
+
+test("selection bar clears two nearby frame names", async ({ page }) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await waitForApp(page, origin);
+    const [a, b, c, d] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [
+        await t.addCard("A"),
+        await t.addCard("B"),
+        await t.addCard("C"),
+        await t.addCard("D"),
+      ];
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 100, 140);
+      await t.placeCardOnBoard(ids[1]!, 400, 140);
+      await t.placeCardOnBoard(ids[2]!, 100, 180);
+      await t.placeCardOnBoard(ids[3]!, 400, 180);
+      return ids as string[];
+    });
+    const node = (id: string) =>
+      `[data-testid="board-node"][data-card-id="${id}"]`;
+    const selectOnly = (id: string) =>
+      page.evaluate((cardId) => {
+        (
+          globalThis as unknown as { __argboardTest: TestApi }
+        ).__argboardTest.selectSingleCard(cardId);
+      }, id);
+    const addToSelection = (id: string) =>
+      page.locator(`${node(id)} .board-node__paper`).dispatchEvent(
+        "pointerdown",
+        { button: 0, bubbles: true },
+      );
+    await expect(page.locator(node(a!))).toBeVisible();
+    await selectOnly(a!);
+    await addToSelection(b!);
+    await page.getByTestId("frame-create").click();
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("上の枠の長い名前で選択バーを覆う");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveCount(0);
+    await selectOnly(c!);
+    await addToSelection(d!);
+    await page.getByTestId("frame-create").click();
+    await expect(field).toBeFocused();
+    await page.keyboard.type("下の枠の長い名前で選択バーを覆う");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveCount(0);
+
+    const created = await board(page);
+    const upper = created.frames!.find(
+      (frame) => frame.title === "上の枠の長い名前で選択バーを覆う",
+    )!;
+    const lower = created.frames!.find(
+      (frame) => frame.title === "下の枠の長い名前で選択バーを覆う",
+    )!;
+    await selectOnly(c!);
+    await expect(page.getByTestId("board-focus")).toBeVisible();
+
+    const upperLabel = await box(
+      page,
+      `[data-testid="frame-label"][data-frame-id="${upper.id}"]`,
+    );
+    const lowerLabel = await box(
+      page,
+      `[data-testid="frame-label"][data-frame-id="${lower.id}"]`,
+    );
+    const barBox = await box(page, '[data-testid="board-focus"]');
+    expect(lowerLabel.y - (upperLabel.y + upperLabel.height)).toBeLessThan(
+      barBox.height,
+    );
+    expect(overlaps(upperLabel, barBox)).toBe(false);
+    expect(overlaps(lowerLabel, barBox)).toBe(false);
+    const canvasBox = await box(page, '[data-testid="board-canvas"]');
+    expect(barBox.y).toBeGreaterThanOrEqual(canvasBox.y);
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(
+      canvasBox.y + canvasBox.height,
+    );
+    const barButton = await box(page, '[data-testid="focus-set"]');
+    const barTop = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el?.closest('[data-testid="focus-set"]');
+    }, middle(barButton));
+    expect(barTop).toBe(true);
+    const upperTop = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.closest("[data-testid='frame-label']")?.getAttribute(
+        "data-frame-id",
+      );
+    }, middle(upperLabel));
+    const lowerTop = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.closest("[data-testid='frame-label']")?.getAttribute(
+        "data-frame-id",
+      );
+    }, middle(lowerLabel));
+    expect(upperTop).toBe(upper.id);
+    expect(lowerTop).toBe(lower.id);
+    await page.getByTestId("focus-set").click();
+    await expect(page.getByTestId("focus-clear")).toBeVisible();
   } finally {
     server.kill();
   }
