@@ -37,6 +37,7 @@ import {
   createDemoProject,
   createEmptyProject,
   type FocusOrigin,
+  focusReachableIds,
   parseProjectJson,
   replaySteps,
   viewThrough,
@@ -130,6 +131,8 @@ export const openOutcomeOnly = signal(false);
 /** Session-only: filter stream by in-story time presence (T069). Not persisted. */
 export type StoryWhenFilter = "off" | "with" | "without";
 export const storyWhenFilter = signal<StoryWhenFilter>("off");
+/** Session-only: also dim board cards that miss the log filters. Not persisted. */
+export const boardFilterSync = signal(false);
 /** Session-only: collapsed parent card ids in tree view (T051). Not persisted. */
 export const collapsedStreamBranches = signal<ReadonlySet<string>>(new Set());
 /** Session-only: card id whose captures get foundVia (T050). Not persisted. */
@@ -590,34 +593,118 @@ export const viewProject = computed<Project | null>(() => {
   };
 });
 
+type AttributeFilter = {
+  query: string;
+  findingOnly: boolean;
+  thoughtOnly: boolean;
+  openOutcomeOnly: boolean;
+  storyWhen: StoryWhenFilter;
+};
+
+/** Filters on the card itself. Placement is separate: the board only has placed cards. */
+function matchesAttributeFilter(card: Card, filter: AttributeFilter): boolean {
+  if (filter.findingOnly && card.role === "thought") return false;
+  if (filter.thoughtOnly && card.role !== "thought") return false;
+  if (filter.openOutcomeOnly && card.outcome !== "open") return false;
+  const hasWhen = hasStoryWhen(card);
+  if (filter.storyWhen === "with" && !hasWhen) return false;
+  if (filter.storyWhen === "without" && hasWhen) return false;
+  if (!filter.query) return true;
+  return [
+    card.title,
+    card.body,
+    card.url,
+    card.storyWhen,
+    card.storyUntil,
+    ...(card.tags ?? []),
+  ]
+    .filter(Boolean)
+    .some((value) => value!.toLocaleLowerCase("ja").includes(filter.query));
+}
+
+const logFilter = computed<AttributeFilter>(() => ({
+  query: search.value.trim().toLocaleLowerCase("ja"),
+  findingOnly: findingOnly.value,
+  thoughtOnly: thoughtOnly.value,
+  openOutcomeOnly: openOutcomeOnly.value,
+  storyWhen: storyWhenFilter.value,
+}));
+
 export const filteredCards = computed(() => {
   const current = viewProject.value;
   if (!current) return [];
-  const query = search.value.trim().toLocaleLowerCase("ja");
+  const filter = logFilter.value;
   const boardCardIds = new Set(current.boards[0]?.cardIds ?? []);
-  const whenFilter = storyWhenFilter.value;
-  const filtered = current.cards.filter((card) => {
+  return current.cards.filter((card) => {
     if (unplacedOnly.value && boardCardIds.has(card.id)) return false;
     if (placedOnly.value && !boardCardIds.has(card.id)) return false;
-    if (findingOnly.value && card.role === "thought") return false;
-    if (thoughtOnly.value && card.role !== "thought") return false;
-    if (openOutcomeOnly.value && card.outcome !== "open") return false;
-    const hasWhen = hasStoryWhen(card);
-    if (whenFilter === "with" && !hasWhen) return false;
-    if (whenFilter === "without" && hasWhen) return false;
-    if (!query) return true;
-    return [
-      card.title,
-      card.body,
-      card.url,
-      card.storyWhen,
-      card.storyUntil,
-      ...(card.tags ?? []),
-    ]
-      .filter(Boolean)
-      .some((value) => value!.toLocaleLowerCase("ja").includes(query));
+    return matchesAttributeFilter(card, filter);
   });
-  return filtered;
+});
+
+/** The log filter as the board sees it. */
+const boardFilter = computed<AttributeFilter>(() => {
+  const filter = logFilter.value;
+  const origin = focusOrigin.value;
+  // Tag focus types its tag into the search box; that must not dim neighbours.
+  const autoQuery =
+    origin?.kind === "tag" &&
+    normalizeTag(search.value) === normalizeTag(origin.tag);
+  return autoQuery ? { ...filter, query: "" } : filter;
+});
+
+/** Cards made here under the current filter: they stay lit until it changes. */
+const freshCards = signal<{ filter: string; ids: ReadonlySet<string> }>({
+  filter: "",
+  ids: new Set(),
+});
+
+function rememberFreshCards(previous: Project | null, next: Project): void {
+  if (previous?.id !== next.id) return;
+  const known = new Set(previous.cards.map((card) => card.id));
+  const added = next.cards.filter((card) => !known.has(card.id));
+  if (added.length === 0) return;
+  const filter = JSON.stringify(boardFilter.value);
+  const kept = freshCards.value.filter === filter ? freshCards.value.ids : [];
+  freshCards.value = {
+    filter,
+    ids: new Set([...kept, ...added.map((card) => card.id)]),
+  };
+}
+
+/**
+ * Board cards to keep bright: (inside the focus view) and (matches the filter).
+ * null = nothing to dim.
+ */
+export const boardLitIds = computed<ReadonlySet<string> | null>(() => {
+  const current = viewProject.value;
+  if (!current) return null;
+  const origin = focusOrigin.value;
+  const focused = origin
+    ? focusReachableIds(current.links, current.cards, origin, focusHops.value)
+    : null;
+  if (!boardFilterSync.value) return focused;
+  const filter = boardFilter.value;
+  const fresh =
+    freshCards.value.filter === JSON.stringify(filter)
+      ? freshCards.value.ids
+      : null;
+  const keep = new Set(selectedCardIds.value);
+  if (selectedCardId.value) keep.add(selectedCardId.value);
+  // A selected thread must not vanish because its ends miss the filter.
+  const link = current.links.find((item) => item.id === selectedLinkId.value);
+  if (link) keep.add(link.from).add(link.to);
+  return new Set(
+    current.cards
+      .filter(
+        (card) =>
+          (!focused || focused.has(card.id)) &&
+          (keep.has(card.id) ||
+            fresh?.has(card.id) ||
+            matchesAttributeFilter(card, filter)),
+      )
+      .map((card) => card.id),
+  );
 });
 
 export const selectedCard = computed(() => {
@@ -733,6 +820,7 @@ export function unshareProject(): void {
 async function persist(next: Project): Promise<void> {
   if (syncBaseline?.id === next.id)
     next = queueOps(syncBaseline, next, identify);
+  rememberFreshCards(project.value, next);
   saveSynced(next);
   connection?.flush();
 }
@@ -774,6 +862,8 @@ async function activateProject(next: Project): Promise<void> {
   thoughtOnly.value = false;
   openOutcomeOnly.value = false;
   storyWhenFilter.value = "off";
+  boardFilterSync.value = false;
+  freshCards.value = { filter: "", ids: new Set() };
   stopDigging();
   clearAllMediaObjectUrls();
   // Snapshot missing births before open so later edits can rewind text/labels.

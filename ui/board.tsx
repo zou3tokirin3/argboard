@@ -11,6 +11,8 @@ import {
 } from "./node-size.ts";
 import { focusReachableIds } from "./project.ts";
 import {
+  boardFilterSync,
+  boardLitIds,
   clearCardSelection,
   clearFocusView,
   clearReplay,
@@ -825,16 +827,11 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     const ids = viewBoard?.cardIds ?? [];
     const cards = viewProject.value?.cards ?? [];
     const pad = 12;
-    const origin = focusOrigin.value;
-    const view = viewProject.value;
-    const focused =
-      origin && view
-        ? focusReachableIds(view.links, view.cards, origin, focusHops.value)
-        : null;
+    const lit = boardLitIds.value;
     for (let index = ids.length - 1; index >= 0; index -= 1) {
       const cardId = ids[index]!;
       if (cardId === exceptId) continue;
-      if (focused && !focused.has(cardId)) continue;
+      if (lit && !lit.has(cardId)) continue;
       const position = positions[cardId];
       if (!position) continue;
       const dims = dimsForCardId(cardId, cards);
@@ -859,15 +856,10 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     const maxX = Math.max(box.x1, box.x2);
     const minY = Math.min(box.y1, box.y2);
     const maxY = Math.max(box.y1, box.y2);
-    const origin = focusOrigin.value;
-    const view = viewProject.value;
-    const focused =
-      origin && view
-        ? focusReachableIds(view.links, view.cards, origin, focusHops.value)
-        : null;
+    const lit = boardLitIds.value;
     const hit: string[] = [];
     for (const cardId of ids) {
-      if (focused && !focused.has(cardId)) continue;
+      if (lit && !lit.has(cardId)) continue;
       const position = positions[cardId];
       if (!position) continue;
       const dims = dimsForCardId(cardId, cards);
@@ -1226,16 +1218,16 @@ export function BoardView() {
   const tagCounts = new Map(
     collectTagUsage(current.cards).map((entry) => [entry.name, entry.count]),
   );
+  const litSet = boardLitIds.value;
+  // The focus bar follows the focus view only, not the log filter.
   const focusSet = origin
     ? focusReachableIds(current.links, current.cards, origin, hops)
     : null;
   const placedLinks = current.links.filter(
     (link) => board.positions[link.from] && board.positions[link.to],
   );
-  const visibleLinks = focusSet
-    ? placedLinks.filter(
-        (link) => focusSet.has(link.from) && focusSet.has(link.to),
-      )
+  const visibleLinks = litSet
+    ? placedLinks.filter((link) => litSet.has(link.from) && litSet.has(link.to))
     : placedLinks;
   const front = sel
     ? visibleLinks.filter((link) => link.from === sel || link.to === sel)
@@ -1302,6 +1294,24 @@ export function BoardView() {
             barAnchorId={barAnchorId}
           />
         ) : null}
+        {boardFilterSync.value ? (
+          <div
+            class="board__filter-badge"
+            data-testid="board-filter-badge"
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            <span>{t("board.filter.active")}</span>
+            <IconButton
+              class="board__focus-icon"
+              testId="board-filter-clear"
+              label={t("board.filter.clear.label")}
+              onClick={() => {
+                boardFilterSync.value = false;
+              }}
+              path="M4 4l8 8M12 4l-8 8"
+            />
+          </div>
+        ) : null}
         <svg aria-label={t("board.graph.label")}>
           <defs>
             {(
@@ -1353,7 +1363,7 @@ export function BoardView() {
               {board.cardIds.map((cardId) => {
                 const card = cardMap.get(cardId);
                 const position = board.positions[cardId];
-                const dimmed = focusSet ? !focusSet.has(cardId) : false;
+                const dimmed = litSet ? !litSet.has(cardId) : false;
                 return card && position ? (
                   <BoardNode
                     key={card.id}
