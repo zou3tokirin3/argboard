@@ -1,3 +1,4 @@
+import { isFrameColor } from "./frame-color.ts";
 import type { Card, Frame, Link, Project } from "./types.ts";
 
 export type Op =
@@ -41,7 +42,8 @@ export function isFrame(v: unknown): v is Frame {
     (f.w as number) > 0 &&
     (f.h as number) > 0 &&
     typeof f.title === "string" &&
-    f.title.length <= FRAME_TITLE_MAX
+    f.title.length <= FRAME_TITLE_MAX &&
+    (f.color === undefined || isFrameColor(f.color))
   );
 }
 export function stripForShare(p: Project) {

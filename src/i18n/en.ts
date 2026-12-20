@@ -290,6 +290,11 @@ export const en = {
   "board.frame.untitled": "Frame",
   "board.frame.name.label": "Frame name",
   "board.frame.resize.label": "Resize frame",
+  "board.frame.color.label": "Frame color",
+  "board.frame.color.sage": "Sage",
+  "board.frame.color.sand": "Sand",
+  "board.frame.color.clay": "Clay",
+  "board.frame.color.moss": "Moss",
   "lane.hops": "Story time · {hops}",
   "lane.origin.hint":
     "Cards with story time reachable by threads from “{title}”. Positions are not saved.",

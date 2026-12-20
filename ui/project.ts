@@ -1,4 +1,5 @@
 import { t } from "../src/i18n/index.ts";
+import { isFrameColor } from "./frame-color.ts";
 import { dimsForCardId } from "./node-size.ts";
 import { hasStoryWhen } from "./story-when.ts";
 import { FRAME_TITLE_MAX, isFrame } from "./sync.ts";
@@ -810,9 +811,17 @@ export function parseProjectJson(text: string): Project {
       if (board?.frames === undefined) return board;
       const seen = new Set<string>();
       // Keep the first of a repeated id: that is the one `diffOps` sends.
-      const frames = (Array.isArray(board.frames) ? board.frames : []).filter(
-        (f) => isFrame(f) && !seen.has(f.id) && !!seen.add(f.id),
-      );
+      const frames = (Array.isArray(board.frames) ? board.frames : [])
+        .map((f) => {
+          if (!f || typeof f !== "object") return f;
+          const frame = { ...(f as Record<string, unknown>) };
+          // Unknown colors fall back to the default instead of dropping the frame.
+          if (frame.color !== undefined && !isFrameColor(frame.color))
+            delete frame.color;
+          return frame;
+        })
+        .filter((f): f is Frame => isFrame(f))
+        .filter((f) => !seen.has(f.id) && !!seen.add(f.id));
       return { ...board, frames };
     }),
   };

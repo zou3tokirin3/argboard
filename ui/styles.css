@@ -40,6 +40,10 @@
     --slate-50: #f8fafc;
     --stone-500: #78716c;
     --stone-600: #57534e;
+    --frame-sage: #3f6b52;
+    --frame-sand: #8a6a32;
+    --frame-clay: #8a5348;
+    --frame-moss: #4f6a38;
     --grid-bg: #e8ecef;
     --veil-94: rgb(255 255 255 / 94%);
     --veil-92: rgb(255 255 255 / 92%);
@@ -2900,18 +2904,38 @@
     white-space: nowrap;
   }
   /* 枠の面は押せない。押せるのは名前と、選択中のつまみだけ。 */
+  .frame {
+    --frame: var(--frame-sage);
+  }
+  .frame--sand {
+    --frame: var(--frame-sand);
+  }
+  .frame--clay {
+    --frame: var(--frame-clay);
+  }
+  .frame--moss {
+    --frame: var(--frame-moss);
+  }
   .frame__face {
-    fill: rgb(0 0 0 / 2%);
-    stroke: rgb(0 0 0 / 15%);
-    stroke-width: 1;
+    fill: color-mix(in srgb, var(--frame) 11%, transparent);
+    stroke: color-mix(in srgb, var(--frame) 58%, var(--ink));
+    stroke-width: 1.25;
     vector-effect: non-scaling-stroke;
     pointer-events: none;
   }
   .frame.is-selected .frame__face {
-    stroke: rgb(0 0 0 / 45%);
+    stroke: color-mix(in srgb, var(--frame) 78%, var(--ink));
+    stroke-width: 1.75;
   }
   .frame__label-box {
     overflow: visible;
+    pointer-events: none;
+  }
+  .frame-label-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
     pointer-events: none;
   }
   .frame-label {
@@ -2920,13 +2944,40 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--ink);
+    color: color-mix(in srgb, var(--frame) 42%, var(--ink));
     font: 600 var(--text-sm) / 22px "IBM Plex Sans JP", sans-serif;
     cursor: move;
     pointer-events: auto;
   }
   .frame-label.is-untitled {
-    color: var(--muted);
+    color: color-mix(in srgb, var(--frame) 28%, var(--muted));
+  }
+  .frame-color-pick {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 4px;
+    pointer-events: auto;
+  }
+  .frame-color-pick__swatch {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
+    border-radius: 999px;
+    background: var(--frame-sage);
+    cursor: pointer;
+  }
+  .frame-color-pick__swatch--sand {
+    background: var(--frame-sand);
+  }
+  .frame-color-pick__swatch--clay {
+    background: var(--frame-clay);
+  }
+  .frame-color-pick__swatch--moss {
+    background: var(--frame-moss);
+  }
+  .frame-color-pick__swatch.is-current {
+    box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--ink);
   }
   .frame-handle {
     pointer-events: all;
@@ -2944,7 +2995,7 @@
   }
   .frame-handle__face {
     fill: var(--bg);
-    stroke: var(--ink);
+    stroke: color-mix(in srgb, var(--frame) 70%, var(--ink));
     stroke-width: 1.5;
   }
   /* 名前と同じ場所に出す。拡大率によらず同じ大きさ。名前ラベルより前。 */

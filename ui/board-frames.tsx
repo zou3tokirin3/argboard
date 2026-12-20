@@ -2,6 +2,7 @@
 import { signal } from "@preact/signals";
 import { useCallback, useEffect, useRef } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
+import { FRAME_COLORS, type FrameColor, frameColorOf } from "./frame-color.ts";
 import { isCommitEnter } from "./link-label-draft.ts";
 import {
   registerPendingEditFlusher,
@@ -11,6 +12,13 @@ import {
 } from "./state.ts";
 import { FRAME_TITLE_MAX } from "./sync.ts";
 import type { Frame } from "./types.ts";
+
+const COLOR_LABEL = {
+  sage: "board.frame.color.sage",
+  sand: "board.frame.color.sand",
+  clay: "board.frame.color.clay",
+  moss: "board.frame.color.moss",
+} as const;
 
 /** 名前を書いている枠。保存も同期もしない。 */
 export const editingFrameId = signal<string | null>(null);
@@ -41,7 +49,7 @@ export function FrameLayer({ frames }: { frames: readonly Frame[] }) {
       {ordered.map((frame) => (
         <g
           key={frame.id}
-          class={`frame ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
+          class={`frame frame--${frameColorOf(frame)} ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
           data-testid="frame"
           data-frame-id={frame.id}
         >
@@ -75,32 +83,79 @@ export function FrameLabels({
         editingFrameId.value === frame.id ? null : (
           <g
             key={frame.id}
+            class={`frame frame--${frameColorOf(frame)}`}
             transform={`translate(${frame.x} ${frame.y}) scale(${1 / zoom})`}
           >
             <foreignObject
               class="frame__label-box"
               x="0"
               y={-(LABEL.height + LABEL.gap)}
-              width={frame.w * zoom}
+              width={Math.max(frame.w * zoom, 168)}
               height={LABEL.height}
             >
-              <div
-                class={`frame-label ${frame.title ? "" : "is-untitled"}`}
-                data-testid="frame-label"
-                data-frame-id={frame.id}
-                title={frame.title || undefined}
-                onPointerDown={(event) => onLabelPointerDown(event, frame.id)}
-                onDblClick={() => {
-                  editingFrameId.value = frame.id;
-                }}
-              >
-                {frame.title || t("board.frame.untitled")}
+              <div class="frame-label-row">
+                <div
+                  class={`frame-label ${frame.title ? "" : "is-untitled"}`}
+                  data-testid="frame-label"
+                  data-frame-id={frame.id}
+                  title={frame.title || undefined}
+                  onPointerDown={(event) => onLabelPointerDown(event, frame.id)}
+                  onDblClick={() => {
+                    editingFrameId.value = frame.id;
+                  }}
+                >
+                  {frame.title || t("board.frame.untitled")}
+                </div>
+                {selectedFrameId.value === frame.id ? (
+                  <div
+                    class="frame-color-pick"
+                    data-testid="frame-color-pick"
+                    role="group"
+                    aria-label={t("board.frame.color.label")}
+                  >
+                    {FRAME_COLORS.map((color) => (
+                      <FrameColorSwatch
+                        key={color}
+                        frameId={frame.id}
+                        color={color}
+                        current={frameColorOf(frame)}
+                      />
+                    ))}
+                  </div>
+                ) : null}
               </div>
             </foreignObject>
           </g>
         ),
       )}
     </g>
+  );
+}
+
+function FrameColorSwatch({
+  frameId,
+  color,
+  current,
+}: {
+  frameId: string;
+  color: FrameColor;
+  current: FrameColor;
+}) {
+  return (
+    <button
+      type="button"
+      class={`frame-color-pick__swatch frame-color-pick__swatch--${color}${
+        current === color ? " is-current" : ""
+      }`}
+      data-testid={`frame-color-${color}`}
+      aria-label={t(COLOR_LABEL[color])}
+      title={t(COLOR_LABEL[color])}
+      aria-pressed={current === color}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={() => {
+        void updateFrame(frameId, { color });
+      }}
+    />
   );
 }
 
@@ -121,7 +176,7 @@ export function FrameHandles({
       {CORNERS.map((corner) => (
         <g
           key={corner.name}
-          class={`frame-handle frame-handle--${corner.name}`}
+          class={`frame frame--${frameColorOf(frame)} frame-handle frame-handle--${corner.name}`}
           data-testid={`frame-handle-${corner.name}`}
           transform={`translate(${frame.x + (corner.left ? 0 : frame.w)} ${
             frame.y + (corner.top ? 0 : frame.h)

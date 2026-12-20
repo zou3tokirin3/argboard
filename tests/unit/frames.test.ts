@@ -58,6 +58,11 @@ test("server accepts valid frame ops and rejects broken ones", () => {
     );
   const ok = frame("f", -5, 0, 10, 10);
   assert.deepEqual(push({ ...ok, extra: 1 }).ops[0].op.v, ok);
+  assert.deepEqual(push({ ...ok, color: "sand" }).ops[0].op.v, {
+    ...ok,
+    color: "sand",
+  });
+  assert.throws(() => push({ ...ok, color: "blue" }));
   assert.equal(push(null).ops[0].op.v, null);
   push({ ...ok, title: "x".repeat(200) });
   for (const bad of [
@@ -109,6 +114,8 @@ test("import keeps valid frames and drops broken ones", () => {
     ).boards[0].frames;
   assert.deepEqual(read([ok, null, { ...ok, w: -1 }]), [ok]);
   assert.deepEqual(read([ok, { ...ok, x: 9 }]), [ok]);
+  assert.deepEqual(read([{ ...ok, color: "clay" }]), [{ ...ok, color: "clay" }]);
+  assert.deepEqual(read([{ ...ok, color: "neon" }]), [ok]);
   for (const id of ["__proto__", "constructor", "prototype", "x".repeat(101)])
     assert.deepEqual(read([{ ...ok, id }]), []);
   assert.deepEqual(read("broken"), []);

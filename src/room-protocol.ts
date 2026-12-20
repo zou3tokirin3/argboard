@@ -62,8 +62,20 @@ function validOp(v: unknown): Op {
   if (v.k === "frame") {
     if (value === null) return { k: "frame", id: v.id, v: null };
     if (isFrame(value) && value.id === v.id) {
-      const { x, y, w, h, title } = value;
-      return { k: "frame", id: v.id, v: { id: v.id, x, y, w, h, title } };
+      const { x, y, w, h, title, color } = value;
+      return {
+        k: "frame",
+        id: v.id,
+        v: {
+          id: v.id,
+          x,
+          y,
+          w,
+          h,
+          title,
+          ...(color !== undefined && { color }),
+        },
+      };
     }
   }
   if (
