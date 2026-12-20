@@ -1871,24 +1871,30 @@ export async function connectCards(
   fromId: string,
   toId: string,
   kind: Link["kind"] = "connects",
-): Promise<void> {
+): Promise<string | null> {
   const current = assertWritable();
-  if (!current) return;
+  if (!current) return null;
   const next = applyConnectCards(current, fromId, toId, kind);
-  if (!next) return;
+  if (!next) {
+    const known = current.links.find(
+      (item) => item.from === fromId && item.to === toId,
+    );
+    return known?.id ?? null;
+  }
   const link = next.links.find(
     (item) => !current.links.some((known) => known.id === item.id),
   );
-  // Keep the board quiet after drawing — edit later via link click + inspector.
+  // 糸は選ばない。右パネルを切り替えず、ラベルはボードの欄で書く。
   selectedLinkId.value = null;
   clearCardSelection();
   if (!link) {
     await persist(next);
-    return;
+    return null;
   }
   await persist(
     appendEvent(next, { type: "link_added", at: Date.now(), link }),
   );
+  return link.id;
 }
 
 export async function updateLink(

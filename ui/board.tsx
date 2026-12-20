@@ -10,6 +10,7 @@ import {
   layoutLinks,
   linkTag,
 } from "./link-geometry.ts";
+import { useLinkLabelDraft } from "./link-label-draft.ts";
 import { isLocalMediaRef } from "./media.ts";
 import { MediaThumb } from "./media-thumb.tsx";
 import {
@@ -104,6 +105,15 @@ type Drag =
 const hovered = signal<{ kind: "link" | "card"; id: string } | null>(null);
 /** ドラッグ中は乗せた反応を止める。 */
 const dragging = signal(false);
+/** ボードの上でラベルを書く糸。`field` が false なら「＋ひとこと」の札だけ出す。保存も同期もしない。 */
+const labelEditor = signal<{ linkId: string; field: boolean } | null>(null);
+
+function editLabel(event: PointerEvent, linkId: string): void {
+  event.stopPropagation();
+  event.preventDefault();
+  selectLink(linkId);
+  labelEditor.value = { linkId, field: true };
+}
 
 function hoverProps(kind: "link" | "card", id: string) {
   return {
@@ -245,7 +255,7 @@ function LinkVisual({
 }: {
   link: Link;
   geometry: LinkGeometry;
-  /** 前に出ている間は、ラベルを省略しない。 */
+  /** 前に出ている間は、ラベルを省略せず、押せばその場で直せる。 */
   full?: boolean;
   faded?: boolean;
 }) {
@@ -281,6 +291,13 @@ function LinkVisual({
         <g
           class="link__label"
           transform={`translate(${geometry.labelX} ${geometry.labelY})`}
+          {...(full
+            ? {
+                onPointerDown: (event: PointerEvent) =>
+                  editLabel(event, link.id),
+                ...hoverProps("link", link.id),
+              }
+            : {})}
         >
           <rect
             x={-width / 2}
@@ -368,15 +385,21 @@ function FrontLinks({
 
 function LinkHit({ link, geometry }: { link: Link; geometry: LinkGeometry }) {
   const selected = selectedLinkId.value === link.id;
+  const tag = linkTag(link, false);
+  const width = tag ? labelWidth(tag) : 0;
   return (
     <g
       class={`link link--hit ${
         link.kind === "contradicts" ? "is-contradiction" : ""
       } ${selected ? "is-selected" : ""}`}
       onPointerDown={(event) => {
+        clearTextSelection();
+        if ((event.target as Element).classList.contains("link__label-hit")) {
+          editLabel(event, link.id);
+          return;
+        }
         event.stopPropagation();
         event.preventDefault();
-        clearTextSelection();
         selectLink(link.id);
       }}
       {...hoverProps("link", link.id)}
@@ -402,7 +425,102 @@ function LinkHit({ link, geometry }: { link: Link; geometry: LinkGeometry }) {
         <circle class="link__knob-hit" r="14" />
         <circle class="link__knob-face" r="7" />
       </g>
+      {tag ? (
+        <rect
+          class="link__label-hit"
+          x={geometry.labelX - width / 2}
+          y={geometry.labelY - LABEL_HEIGHT / 2}
+          width={width}
+          height={LABEL_HEIGHT}
+        />
+      ) : null}
     </g>
+  );
+}
+
+function LinkLabelField({
+  link,
+  style,
+}: {
+  link: Link;
+  style: { left: string; top: string };
+}) {
+  const close = () => {
+    labelEditor.value = null;
+  };
+  const inputProps = useLinkLabelDraft(link, false, close);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <input
+      ref={ref}
+      type="text"
+      class="board__link-float board__link-field"
+      data-testid="link-label-field"
+      style={style}
+      placeholder={t("inspector.link.placeholder")}
+      aria-label={t("inspector.link.text.label")}
+      autocomplete="off"
+      {...inputProps}
+      onPointerDown={(event) => event.stopPropagation()}
+      onBlur={() => {
+        inputProps.onBlur();
+        close();
+      }}
+    />
+  );
+}
+
+/** ボードの上のラベル欄と「＋ひとこと」の札。書いている間は、ここだけを描き直す。 */
+function LinkLabelFloat({
+  links,
+  geometries,
+  viewport,
+}: {
+  links: Link[];
+  geometries: ReadonlyMap<string, LinkGeometry>;
+  viewport: Viewport;
+}) {
+  const editor = labelEditor.value;
+  const replaying = isReplaying.value;
+  const selected = links.find((item) => item.id === selectedLinkId.value);
+  const link = editor
+    ? links.find((item) => item.id === editor.linkId)
+    : selected && !selected.label
+      ? selected
+      : undefined;
+  // 相手が消した、絞り込みで見えなくなった、再生に入ったときは閉じる。
+  const lost = !!editor && (replaying || !link);
+  useEffect(() => {
+    if (lost) labelEditor.value = null;
+  }, [lost]);
+  const geometry = link && geometries.get(link.id);
+  if (replaying || !link || !geometry) return null;
+  const x = link.label ? geometry.labelX : geometry.mx;
+  const y = link.label ? geometry.labelY : geometry.my;
+  const style = {
+    left: `${viewport.x + x * viewport.zoom}px`,
+    top: `${viewport.y + y * viewport.zoom}px`,
+  };
+  if (editor?.field) {
+    return <LinkLabelField key={link.id} link={link} style={style} />;
+  }
+  if (link.label) return null;
+  return (
+    <button
+      type="button"
+      class="board__link-float board__link-add"
+      data-testid="link-label-add"
+      style={style}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={() => {
+        labelEditor.value = { linkId: link.id, field: true };
+      }}
+    >
+      {t("board.link.add")}
+    </button>
   );
 }
 
@@ -1040,7 +1158,11 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     const world = clientToWorld(event.clientX, event.clientY);
     const dropId = drag.targetId ?? hitNode(world.x, world.y, drag.fromId);
     if (dropId) {
-      await connectCards(drag.fromId, dropId);
+      const linkId = await connectCards(drag.fromId, dropId);
+      // タッチで欄を開くと、キーボードが画面の半分を隠す。札だけ出す。
+      if (linkId) {
+        labelEditor.value = { linkId, field: event.pointerType !== "touch" };
+      }
       return;
     }
     if (hitNode(world.x, world.y) === drag.fromId) return;
@@ -1252,6 +1374,12 @@ export function BoardView() {
         class={`board__canvas ${rubber ? "is-linking" : ""}`}
         ref={canvasRef}
         data-testid="board-canvas"
+        onPointerDownCapture={(event) => {
+          // ボードは pointerdown の標準動作を止めるので、欄は自然には閉じない。
+          if (!(event.target as Element).closest(".board__link-float")) {
+            labelEditor.value = null;
+          }
+        }}
         onPointerDown={onCanvasPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -1268,6 +1396,11 @@ export function BoardView() {
             barAnchorId={barAnchorId}
           />
         ) : null}
+        <LinkLabelFloat
+          links={visibleLinks}
+          geometries={geometries}
+          viewport={viewport}
+        />
         {boardFilterSync.value ? (
           <div
             class="board__filter-badge"
