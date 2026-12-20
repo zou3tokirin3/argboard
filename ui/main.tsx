@@ -318,13 +318,18 @@ function TopBar() {
             aria-haspopup="menu"
             aria-expanded={projectMenuOpen}
             aria-controls="project-menu-panel"
+            aria-label={t("main.project.menu.label")}
+            title={t("main.project.menu.label")}
             onClick={() => {
               const next = !projectMenuOpen;
               setProjectMenuOpen(next);
               if (next) void refreshProjectSummaries();
             }}
           >
-            {t("main.project.label")}
+            <span class="project-menu__name">
+              {projectName.value.trim() || t("main.project.label")}
+            </span>
+            <span aria-hidden="true">▾</span>
           </button>
           {projectMenuOpen ? (
             <div
@@ -438,15 +443,6 @@ function TopBar() {
               </small>
             </div>
           ) : null}
-        </div>
-        <div class="brand">
-          <span class="brand__mark" aria-hidden="true">
-            A
-          </span>
-          <div>
-            <h1 data-testid="app-release">{appTitle()}</h1>
-            <small>{projectName.value}</small>
-          </div>
         </div>
       </div>
       <div class="topbar__actions">

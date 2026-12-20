@@ -253,31 +253,14 @@
   .topbar__left {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
     min-width: 0;
   }
 
-  .brand,
   .case-title,
   .topbar__actions {
     display: flex;
     align-items: center;
   }
-  .brand {
-    gap: var(--space-2);
-    font-weight: 700;
-    font-size: var(--text-lg);
-    letter-spacing: -0.02em;
-  }
-  .brand > div {
-    min-width: 0;
-  }
-  .brand h1 {
-    display: block;
-    margin: 0;
-    font: inherit;
-  }
-  .brand small,
   .case-title small {
     display: block;
     margin-top: 2px;
@@ -285,20 +268,16 @@
     font: 500 var(--text-xs)/1.2 "IBM Plex Sans JP", sans-serif;
     letter-spacing: 0;
   }
-  .brand__mark {
-    display: grid;
-    width: 30px;
-    height: 30px;
-    place-items: center;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--on-accent);
-    font: 700 var(--text-sm)/1 "IBM Plex Sans JP", sans-serif;
-  }
   .project-menu {
     position: relative;
+    min-width: 0;
   }
   .project-menu__toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    max-width: min(320px, 100%);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     padding: var(--space-2) var(--space-3);
@@ -312,6 +291,11 @@
   .project-menu.is-open .project-menu__toggle {
     border-color: var(--accent);
     background: var(--accent-soft);
+  }
+  .project-menu__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .project-menu__panel {
     position: absolute;
@@ -3307,14 +3291,12 @@
       gap: var(--space-2);
       padding: var(--space-2) var(--space-3);
     }
-    .topbar__left {
-      flex-wrap: wrap;
-    }
     .project-menu {
       width: 100%;
     }
     .project-menu__toggle {
       width: 100%;
+      max-width: none;
     }
     .project-menu__panel {
       right: 0;
