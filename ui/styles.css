@@ -2933,8 +2933,9 @@
   }
   .frame-label-row {
     display: flex;
-    align-items: center;
-    gap: 6px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
     max-width: 100%;
     pointer-events: none;
   }
@@ -2959,8 +2960,10 @@
     pointer-events: auto;
   }
   .frame-color-pick__swatch {
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    min-height: 22px;
     padding: 0;
     border: 1px solid color-mix(in srgb, var(--ink) 28%, transparent);
     border-radius: 999px;
@@ -4000,6 +4003,10 @@
     button,
     [role="button"] {
       min-width: var(--tap);
+    }
+    .frame-color-pick__swatch {
+      width: var(--tap);
+      height: var(--tap);
     }
     input:not([type="checkbox"], [type="radio"], [type="file"], [type="range"]) {
       min-height: var(--tap);

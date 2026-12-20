@@ -25,7 +25,7 @@ export const editingFrameId = signal<string | null>(null);
 
 export type Corner = { left: boolean; top: boolean };
 /** 画面の上の寸法。拡大率で割って使う。 */
-const LABEL = { height: 22, gap: 12 };
+const LABEL = { height: 22, gap: 12, pick: 48 };
 const HANDLE = { hit: 22, face: 9 };
 const CORNERS = [
   { left: true, top: true, name: "nw" },
@@ -89,11 +89,27 @@ export function FrameLabels({
             <foreignObject
               class="frame__label-box"
               x="0"
-              y={-(LABEL.height + LABEL.gap)}
-              width={Math.max(frame.w * zoom, 168)}
-              height={LABEL.height}
+              y={
+                -(
+                  LABEL.height +
+                  LABEL.gap +
+                  (selectedFrameId.value === frame.id ? LABEL.pick : 0)
+                )
+              }
+              width={Math.max(
+                frame.w * zoom,
+                selectedFrameId.value === frame.id ? 200 : 0,
+              )}
+              height={
+                LABEL.height +
+                (selectedFrameId.value === frame.id ? LABEL.pick : 0)
+              }
             >
-              <div class="frame-label-row">
+              <div
+                class={`frame-label-row${
+                  selectedFrameId.value === frame.id ? " is-picking" : ""
+                }`}
+              >
                 <div
                   class={`frame-label ${frame.title ? "" : "is-untitled"}`}
                   data-testid="frame-label"
