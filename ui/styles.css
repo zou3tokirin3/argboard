@@ -2689,10 +2689,6 @@
     stroke-width: 4;
     fill: var(--blue-wash);
   }
-  .board-node.is-related .board-node__paper {
-    stroke: var(--link);
-    stroke-width: 3;
-  }
   .board-node.is-dimmed {
     opacity: 0.22;
     pointer-events: none;
@@ -2771,6 +2767,12 @@
   .board-node__thread {
     cursor: crosshair;
   }
+  /* 取っ手は使うときだけ。タッチは乗せられないので常に出す。 */
+  @media not all and (pointer: coarse) {
+    .board-node:not(:hover, .is-selected) .board-node__thread {
+      opacity: 0;
+    }
+  }
   .board-node__thread-hit {
     fill: transparent;
   }
@@ -2818,6 +2820,24 @@
   .link.is-selected .link__stroke {
     stroke-width: 3.5;
   }
+  .link__end {
+    r: 4px;
+    fill: var(--link);
+  }
+  .board__link-front .link__end {
+    r: 6px;
+  }
+  .link.is-contradiction .link__end {
+    fill: var(--danger);
+  }
+  .link--visual.is-faded {
+    opacity: 0.22;
+  }
+  .link__ring {
+    fill: none;
+    stroke: var(--link);
+    stroke-width: 4;
+  }
   .link__knob-hit {
     fill: transparent;
     pointer-events: all;
@@ -2856,6 +2876,13 @@
     fill: var(--ink);
     font: 600 var(--text-xs) "IBM Plex Sans JP", sans-serif;
     pointer-events: none;
+  }
+  .link.is-contradiction .link__label rect {
+    stroke: var(--danger);
+    stroke-width: 1.5;
+  }
+  .link.is-contradiction .link__label text {
+    fill: var(--danger);
   }
   .link__rubber {
     stroke: var(--accent);

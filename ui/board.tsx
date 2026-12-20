@@ -1,5 +1,15 @@
+import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
+import {
+  type Box,
+  cardBox,
+  LABEL_HEIGHT,
+  type LinkGeometry,
+  labelWidth,
+  layoutLinks,
+  linkTag,
+} from "./link-geometry.ts";
 import { isLocalMediaRef } from "./media.ts";
 import { MediaThumb } from "./media-thumb.tsx";
 import {
@@ -51,7 +61,6 @@ import { CARD_MIME } from "./types.ts";
 
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.5;
-const LINK_LANE_GAP = 22;
 const DEFAULT_DIMS = NODE_DIMS.m;
 
 function sourceHost(url: string): string {
@@ -91,17 +100,23 @@ type Drag =
       currentX: number;
       currentY: number;
     };
-type LinkGeometry = {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  mx: number;
-  my: number;
-  labelX: number;
-  labelY: number;
-  directed: boolean;
-};
+/** カーソルを乗せている糸かカード。`FrontLinks` だけが読み、盤面は描き直さない。 */
+const hovered = signal<{ kind: "link" | "card"; id: string } | null>(null);
+/** ドラッグ中は乗せた反応を止める。 */
+const dragging = signal(false);
+
+function hoverProps(kind: "link" | "card", id: string) {
+  return {
+    onPointerEnter: (event: PointerEvent) => {
+      // タッチには「乗せる」がない。選択の見え方に任せる。
+      if (event.pointerType !== "touch") hovered.value = { kind, id };
+    },
+    onPointerLeave: () => {
+      const current = hovered.peek();
+      if (current?.kind === kind && current.id === id) hovered.value = null;
+    },
+  };
+}
 
 function defaultViewport(boardViewport?: Viewport): Viewport {
   return boardViewport ?? { x: 0, y: 0, zoom: 1 };
@@ -208,128 +223,6 @@ function threadAnchor(
   return { x: position.x + dims.w, y: position.y + dims.h / 2 };
 }
 
-/** Border point of the card rect, on the ray from `from` toward `toward`. */
-function rectEdge(from: Point, toward: Point, dims: NodeDims): Point {
-  const dx = toward.x - from.x;
-  const dy = toward.y - from.y;
-  if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) return from;
-  const halfW = dims.w / 2;
-  const halfH = dims.h / 2;
-  const sx =
-    Math.abs(dx) < 0.001 ? Number.POSITIVE_INFINITY : halfW / Math.abs(dx);
-  const sy =
-    Math.abs(dy) < 0.001 ? Number.POSITIVE_INFINITY : halfH / Math.abs(dy);
-  const t = Math.min(sx, sy);
-  return { x: from.x + dx * t, y: from.y + dy * t };
-}
-
-function pairSiblings(link: Link, links: Link[]): Link[] {
-  return links
-    .filter(
-      (item) =>
-        (item.from === link.from && item.to === link.to) ||
-        (item.from === link.to && item.to === link.from),
-    )
-    .toSorted((left, right) => left.id.localeCompare(right.id));
-}
-
-function linkLane(link: Link, siblings: Link[]): number {
-  if (siblings.length < 2) return 0;
-  const index = siblings.findIndex((item) => item.id === link.id);
-  return index - (siblings.length - 1) / 2;
-}
-
-function offsetSegment(
-  start: Point,
-  end: Point,
-  lane: number,
-  /** Canonical axis for the unordered pair — keeps reciprocal lanes apart. */
-  axisFrom: Point,
-  axisTo: Point,
-): {
-  x1: number;
-  y1: number;
-  x2: number;
-  y2: number;
-  mx: number;
-  my: number;
-  px: number;
-  py: number;
-} {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const ux = dx / len;
-  const uy = dy / len;
-  const ax = axisTo.x - axisFrom.x;
-  const ay = axisTo.y - axisFrom.y;
-  const alen = Math.hypot(ax, ay) || 1;
-  const px = -ay / alen;
-  const py = ax / alen;
-  const o = lane * LINK_LANE_GAP;
-  const inset = Math.min(12, len / 4);
-  const x1 = start.x + ux * inset + px * o;
-  const y1 = start.y + uy * inset + py * o;
-  const x2 = end.x - ux * inset + px * o;
-  const y2 = end.y - uy * inset + py * o;
-  return {
-    x1,
-    y1,
-    x2,
-    y2,
-    mx: (x1 + x2) / 2,
-    my: (y1 + y2) / 2,
-    px,
-    py,
-  };
-}
-
-function linkGeometry(
-  link: Link,
-  links: Link[],
-  positions: Record<string, { x: number; y: number }>,
-  cards: ReadonlyArray<Pick<Card, "id" | "size">>,
-): LinkGeometry {
-  const fromDims = dimsForCardId(link.from, cards);
-  const toDims = dimsForCardId(link.to, cards);
-  const from = nodeCenter(link.from, positions, fromDims);
-  const to = nodeCenter(link.to, positions, toDims);
-  const start = rectEdge(from, to, fromDims);
-  const end = rectEdge(to, from, toDims);
-  const siblings = pairSiblings(link, links);
-  const directed = siblings.length >= 2;
-  const lane = linkLane(link, siblings);
-  const [axisFromId, axisToId] =
-    link.from < link.to ? [link.from, link.to] : [link.to, link.from];
-  const segment = offsetSegment(
-    start,
-    end,
-    lane,
-    nodeCenter(axisFromId, positions, dimsForCardId(axisFromId, cards)),
-    nodeCenter(axisToId, positions, dimsForCardId(axisToId, cards)),
-  );
-  const along = directed ? 0.78 : 0.5;
-  const side = lane === 0 ? 1 : Math.sign(lane);
-  const labelX =
-    segment.x1 + (segment.x2 - segment.x1) * along + segment.px * side * 12;
-  const labelY =
-    segment.y1 +
-    (segment.y2 - segment.y1) * along +
-    segment.py * side * 12 -
-    (directed ? 0 : 14);
-  return {
-    x1: segment.x1,
-    y1: segment.y1,
-    x2: segment.x2,
-    y2: segment.y2,
-    mx: segment.mx,
-    my: segment.my,
-    labelX,
-    labelY,
-    directed,
-  };
-}
-
 function clampZoom(zoom: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 }
@@ -344,28 +237,17 @@ function selectLink(linkId: string): void {
   clearCardSelection();
 }
 
-function mapLinkVisuals(
-  links: Link[],
-  all: Link[],
-  positions: Record<string, { x: number; y: number }>,
-  cards: ReadonlyArray<Pick<Card, "id" | "size">>,
-  prefix: string,
-) {
-  return links.map((link) => (
-    <LinkVisual
-      key={`${prefix}-${link.id}`}
-      link={link}
-      geometry={linkGeometry(link, all, positions, cards)}
-    />
-  ));
-}
-
 function LinkVisual({
   link,
   geometry,
+  full,
+  faded,
 }: {
   link: Link;
   geometry: LinkGeometry;
+  /** 前に出ている間は、ラベルを省略しない。 */
+  full?: boolean;
+  faded?: boolean;
 }) {
   const selected = selectedLinkId.value === link.id;
   const marker = geometry.directed
@@ -373,11 +255,13 @@ function LinkVisual({
       ? "url(#arrow-contradicts)"
       : "url(#arrow-connects)"
     : undefined;
+  const tag = linkTag(link, !!full);
+  const width = tag ? labelWidth(tag) : 0;
   return (
     <g
       class={`link link--visual ${
         link.kind === "contradicts" ? "is-contradiction" : ""
-      } ${selected ? "is-selected" : ""}`}
+      } ${selected ? "is-selected" : ""} ${faded ? "is-faded" : ""}`}
     >
       <line
         data-testid="link-line"
@@ -389,18 +273,96 @@ function LinkVisual({
         y2={geometry.y2}
         marker-end={marker}
       />
-      {link.label ? (
+      <circle class="link__end" cx={geometry.x1} cy={geometry.y1} />
+      {geometry.directed ? null : (
+        <circle class="link__end" cx={geometry.x2} cy={geometry.y2} />
+      )}
+      {tag ? (
         <g
           class="link__label"
           transform={`translate(${geometry.labelX} ${geometry.labelY})`}
         >
-          <rect x="-40" y="-11" width="80" height="22" rx="4" />
+          <rect
+            x={-width / 2}
+            y={-LABEL_HEIGHT / 2}
+            width={width}
+            height={LABEL_HEIGHT}
+            rx="4"
+          />
           <text text-anchor="middle" y="4">
-            {link.label}
+            {tag}
           </text>
         </g>
       ) : null}
     </g>
+  );
+}
+
+/** 選んでいる、または乗せている糸を、カードより前に重ねる。 */
+function FrontLinks({
+  links,
+  geometries,
+  positions,
+  cards,
+  selectedIds,
+}: {
+  links: Link[];
+  geometries: ReadonlyMap<string, LinkGeometry>;
+  positions: Board["positions"];
+  cards: Card[];
+  selectedIds: readonly string[];
+}) {
+  const hover = dragging.value ? null : hovered.value;
+  const linkIds = [
+    selectedLinkId.value,
+    hover?.kind === "link" ? hover.id : null,
+  ];
+  const cardIds = new Set(selectedIds);
+  if (hover?.kind === "card") cardIds.add(hover.id);
+  const front: Link[] = [];
+  const rings = new Set<string>();
+  for (const link of links) {
+    const whole = linkIds.includes(link.id);
+    const from = cardIds.has(link.from);
+    const to = cardIds.has(link.to);
+    if (!whole && !from && !to) continue;
+    front.push(link);
+    if (whole || to) rings.add(link.from);
+    if (whole || from) rings.add(link.to);
+  }
+  // 指している糸は最後に描き、そのラベルを一番上にする。
+  front.sort(
+    (a, b) => Number(linkIds.includes(a.id)) - Number(linkIds.includes(b.id)),
+  );
+  // カードから辿ったときは、相手の枠だけを光らせる。
+  for (const id of cardIds) rings.delete(id);
+  return (
+    <>
+      {[...rings].map((id) => {
+        const box = cardBox(id, positions, cards);
+        return (
+          <rect
+            key={id}
+            class="link__ring"
+            data-testid="link-ring"
+            data-card-id={id}
+            x={box.x}
+            y={box.y}
+            width={box.w}
+            height={box.h}
+            rx="3"
+          />
+        );
+      })}
+      {front.map((link) => (
+        <LinkVisual
+          key={link.id}
+          link={link}
+          geometry={geometries.get(link.id)!}
+          full
+        />
+      ))}
+    </>
   );
 }
 
@@ -417,6 +379,7 @@ function LinkHit({ link, geometry }: { link: Link; geometry: LinkGeometry }) {
         clearTextSelection();
         selectLink(link.id);
       }}
+      {...hoverProps("link", link.id)}
       role="button"
       tabIndex={0}
       aria-label={
@@ -448,7 +411,6 @@ function BoardNode({
   x,
   y,
   isDropTarget,
-  isRelated,
   isDimmed,
   tagCounts,
   onAdhesivePointerDown,
@@ -459,7 +421,6 @@ function BoardNode({
   x: number;
   y: number;
   isDropTarget: boolean;
-  isRelated: boolean;
   isDimmed: boolean;
   tagCounts: ReadonlyMap<string, number>;
   onAdhesivePointerDown: (event: PointerEvent, cardId: string) => void;
@@ -485,15 +446,14 @@ function BoardNode({
     <g
       class={`board-node ${sizeClass} ${selected ? "is-selected" : ""} ${
         isDropTarget ? "is-drop-target" : ""
-      } ${thought ? "is-thought" : ""} ${isRelated ? "is-related" : ""} ${
-        isDimmed ? "is-dimmed" : ""
-      }`}
+      } ${thought ? "is-thought" : ""} ${isDimmed ? "is-dimmed" : ""}`}
       data-testid="board-node"
       data-card-id={card.id}
       data-role={thought ? "thought" : "finding"}
       data-size={card.size === "l" ? "l" : "m"}
       data-dimmed={isDimmed ? "true" : undefined}
       transform={`translate(${x} ${y})`}
+      {...hoverProps("card", card.id)}
     >
       <rect
         class="board-node__shadow"
@@ -984,6 +944,7 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
   function onPointerMove(event: PointerEvent) {
     const drag = dragRef.current;
     if (!drag) return;
+    dragging.value = true;
     event.preventDefault();
     clearTextSelection();
     if (drag.type === "pan") {
@@ -1045,6 +1006,7 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
   async function onPointerUp(event: PointerEvent) {
     const drag = dragRef.current;
     dragRef.current = null;
+    dragging.value = false;
     setRubber(null);
     setMarquee(null);
     if (!drag) return;
@@ -1229,12 +1191,24 @@ export function BoardView() {
   const visibleLinks = litSet
     ? placedLinks.filter((link) => litSet.has(link.from) && litSet.has(link.to))
     : placedLinks;
-  const front = sel
-    ? visibleLinks.filter((link) => link.from === sel || link.to === sel)
-    : [];
-  const relatedIds = new Set(
-    front.flatMap((link) => [link.from, link.to].filter((id) => id !== sel)),
+  const selectedIds = [
+    ...new Set([...selectedCardIds.value, ...(sel ? [sel] : [])]),
+  ];
+  const boxes: Box[] = board.cardIds
+    .filter((id) => board.positions[id])
+    .map((id) => cardBox(id, board.positions, current.cards));
+  const geometries = layoutLinks(
+    visibleLinks,
+    board.positions,
+    current.cards,
+    boxes,
   );
+  // 選んだときだけ、ほかの糸を薄くする（乗せただけでは薄くしない）。
+  const isChosen = (link: Link) =>
+    link.id === selectedLinkId.value ||
+    selectedIds.includes(link.from) ||
+    selectedIds.includes(link.to);
+  const hasChosen = visibleLinks.some(isChosen);
 
   const barAnchorId =
     cardFocusActive && origin?.kind === "card"
@@ -1337,25 +1311,21 @@ export function BoardView() {
             transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
           >
             <g class="links links--visual">
-              {mapLinkVisuals(
-                visibleLinks,
-                visibleLinks,
-                board.positions,
-                current.cards,
-                "v",
-              )}
+              {visibleLinks.map((link) => (
+                <LinkVisual
+                  key={link.id}
+                  link={link}
+                  geometry={geometries.get(link.id)!}
+                  faded={hasChosen && !isChosen(link)}
+                />
+              ))}
             </g>
             <g class="links links--hit">
               {visibleLinks.map((link) => (
                 <LinkHit
                   key={`h-${link.id}`}
                   link={link}
-                  geometry={linkGeometry(
-                    link,
-                    visibleLinks,
-                    board.positions,
-                    current.cards,
-                  )}
+                  geometry={geometries.get(link.id)!}
                 />
               ))}
             </g>
@@ -1371,7 +1341,6 @@ export function BoardView() {
                     x={position.x}
                     y={position.y}
                     isDropTarget={!dimmed && rubber?.targetId === card.id}
-                    isRelated={!dimmed && relatedIds.has(card.id)}
                     isDimmed={dimmed}
                     tagCounts={tagCounts}
                     onAdhesivePointerDown={onAdhesivePointerDown}
@@ -1410,13 +1379,13 @@ export function BoardView() {
           <g
             transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
           >
-            {mapLinkVisuals(
-              front,
-              visibleLinks,
-              board.positions,
-              current.cards,
-              "f",
-            )}
+            <FrontLinks
+              links={visibleLinks}
+              geometries={geometries}
+              positions={board.positions}
+              cards={current.cards}
+              selectedIds={selectedIds}
+            />
           </g>
         </svg>
         <div class="board__legend">

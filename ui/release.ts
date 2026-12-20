@@ -8,7 +8,7 @@
  * Local serve on a feature branch may append ` · task/T075`.
  */
 export const APP_RELEASE = "0.89";
-export const APP_PREVIEW: string | null = null;
+export const APP_PREVIEW: string | null = "link-read";
 
 export function appTitle(branch?: string): string {
   const label = APP_PREVIEW ? `${APP_RELEASE}+${APP_PREVIEW}` : APP_RELEASE;
