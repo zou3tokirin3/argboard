@@ -201,3 +201,24 @@ test("push batches also respect the existing 256 KiB UTF-8 message limit", () =>
   assert.equal(a.value.name, b.value.name);
   assert.deepEqual(a.value.share.pending, []);
 }));
+
+test("a board last read without frame support is rebuilt from the start once", () => withPeers(({ a, b, drain, messages }) => {
+  seed(a, b, drain);
+  const v = { id: "f", x: 0, y: 0, w: 10, h: 10, title: "t" };
+  a.edit({ k: "frame", id: "f", v });
+  a.controller.flush(); drain();
+  assert.deepEqual(b.value.boards[0].frames, [v]);
+  // An old client counted the frame op as received but kept nothing, or treated it as a card position.
+  b.controller.close();
+  const { frames: _, ...board } = b.value.boards[0];
+  b.value = { ...b.value, boards: [{ ...board, cardIds: ["f"], positions: { f: { x: 1, y: 1 } } }] };
+  let from = messages.length;
+  b.connect(); drain();
+  assert.deepEqual(messages.slice(from).map(m => m.since), [b.value.share.seq, 0]);
+  assert.deepEqual(b.value.boards[0].frames, [v]);
+  assert.deepEqual(b.value.boards[0].positions, {});
+  b.controller.close();
+  from = messages.length;
+  b.connect(); drain();
+  assert.deepEqual(messages.slice(from).map(m => m.since), [b.value.share.seq]);
+}));

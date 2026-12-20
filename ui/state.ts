@@ -26,17 +26,24 @@ import {
 import { createPersistQueue } from "./persist-queue.ts";
 import {
   appendEvent,
+  applyAddFrame,
   applyConnectCards,
+  applyDeleteFrame,
+  applyFrameMove,
   applyMoveCardsOnBoard,
   applyPlaceCardOnBoard,
   applyRemoveCard,
   applyRemoveLink,
   applySetBoardViewport,
   applySpawnThoughtFromLink,
+  applyUpdateFrame,
   applyUpdateLink,
+  createFrame as buildFrame,
+  captureFrameMove,
   createDemoProject,
   createEmptyProject,
   type FocusOrigin,
+  type FrameMove,
   focusReachableIds,
   parseProjectJson,
   replaySteps,
@@ -58,6 +65,7 @@ import type {
   AppMode,
   Board,
   Card,
+  Frame,
   Link,
   Project,
   ProjectEvent,
@@ -2041,4 +2049,74 @@ export function setBoardViewportLocal(
   const current = project.value;
   if (!current) return;
   patchProjectLocal(applySetBoardViewport(current, viewport));
+}
+
+export function createFrame(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  title: string,
+): Frame | null {
+  const current = assertWritable();
+  if (!current) return null;
+  const frame = buildFrame(x, y, w, h, title);
+  void persist(applyAddFrame(current, frame));
+  return frame;
+}
+
+export async function updateFrame(
+  frameId: string,
+  patch: Partial<Omit<Frame, "id">>,
+): Promise<void> {
+  const current = assertWritable();
+  if (!current) return;
+  const next = applyUpdateFrame(current, frameId, patch);
+  if (next) await persist(next);
+}
+
+export async function deleteFrame(frameId: string): Promise<void> {
+  const current = assertWritable();
+  if (!current) return;
+  const next = applyDeleteFrame(current, frameId);
+  if (next) await persist(next);
+}
+
+/** Drag frames: offset what was captured when the drag started. */
+export function moveFrameLocal(move: FrameMove, dx: number, dy: number): void {
+  const current = assertWritable();
+  if (current) patchProjectLocal(applyFrameMove(current, move, dx, dy));
+}
+
+/** Persist a finished frame move: one placement event per card, single write. */
+export async function commitFrameMove(move: FrameMove): Promise<void> {
+  const current = assertWritable();
+  if (!current) return;
+  const at = Date.now();
+  let next = current;
+  for (const cardId of Object.keys(move.cards)) {
+    const pos = next.boards[0]?.positions[cardId];
+    if (!pos) continue;
+    next = appendEvent(next, {
+      type: "card_placed",
+      at,
+      cardId,
+      x: pos.x,
+      y: pos.y,
+    });
+  }
+  await persist(next);
+}
+
+export async function moveFrameWithCards(
+  frameId: string,
+  dx: number,
+  dy: number,
+): Promise<void> {
+  const current = assertWritable();
+  if (!current || (dx === 0 && dy === 0)) return;
+  const move = captureFrameMove(current, frameId);
+  if (!move) return;
+  moveFrameLocal(move, dx, dy);
+  await commitFrameMove(move);
 }

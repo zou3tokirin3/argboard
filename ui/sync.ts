@@ -1,4 +1,4 @@
-import type { Card, Link, Project } from "./types.ts";
+import type { Card, Frame, Link, Project } from "./types.ts";
 
 export type Op =
   | { k: "name"; v: string }
@@ -10,7 +10,8 @@ export type Op =
       v: Card[keyof Card] | null;
     }
   | { k: "pos"; id: string; v: { x: number; y: number } | null }
-  | { k: "link"; id: string; v: Link | null };
+  | { k: "link"; id: string; v: Link | null }
+  | { k: "frame"; id: string; v: Frame | null };
 export type SyncOp = { oid: string; op: Op };
 export type OrderedOp = SyncOp & { seq: number };
 export const roomValid = (room: string) => /^[A-Za-z0-9_-]{22,64}$/.test(room);
@@ -23,12 +24,28 @@ export const randomRoom = () =>
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replaceAll("=", "");
+export const FRAME_TITLE_MAX = 200;
+/** Shared by the server check and file import. */
+export function isFrame(v: unknown): v is Frame {
+  if (!v || typeof v !== "object") return false;
+  const f = v as Record<string, unknown>;
+  return (
+    typeof f.id === "string" &&
+    f.id.length > 0 &&
+    [f.x, f.y, f.w, f.h].every(Number.isFinite) &&
+    (f.w as number) > 0 &&
+    (f.h as number) > 0 &&
+    typeof f.title === "string" &&
+    f.title.length <= FRAME_TITLE_MAX
+  );
+}
 export function stripForShare(p: Project) {
   return {
     name: p.name,
     links: p.links,
     cards: p.cards.map(({ image: _, ...card }) => card),
     positions: p.boards[0]?.positions ?? {},
+    frames: p.boards[0]?.frames ?? [],
   };
 }
 const equal = (a: unknown, b: unknown) =>
@@ -60,6 +77,11 @@ export function diffOps(prev: Project, next: Project): Op[] {
       y = b.links.find((l) => l.id === id);
     if (!equal(x, y)) ops.push({ k: "link", id, v: y ?? null });
   }
+  for (const id of new Set([...a.frames, ...b.frames].map((f) => f.id))) {
+    const x = a.frames.find((f) => f.id === id),
+      y = b.frames.find((f) => f.id === id);
+    if (!equal(x, y)) ops.push({ k: "frame", id, v: y ?? null });
+  }
   return ops;
 }
 function setEntity<T extends { id: string }>(
@@ -88,6 +110,12 @@ export function applyOp(project: Project, op: Op): Project {
         return next;
       }),
     };
+  if (op.k === "frame") {
+    const [main, ...rest] = project.boards;
+    if (!main) return project;
+    const frames = setEntity(main.frames ?? [], op);
+    return { ...project, boards: [{ ...main, frames }, ...rest] };
+  }
   // Ops from newer clients (unknown `k`) are ignored so old clients keep working.
   if (op.k !== "pos") return project;
   const board = project.boards[0];
@@ -128,7 +156,7 @@ export function receiveOps(
     }
   const pending = share.pending.filter((o) => !acknowledged.has(o.oid));
   let next = pending.reduce((p, o) => applyOp(p, o.op), base);
-  const { positions, cardIds } = next.boards[0];
+  const { positions, cardIds, frames } = next.boards[0];
   next = {
     ...local,
     name: next.name,
@@ -137,7 +165,9 @@ export function receiveOps(
       return image ? { ...c, image } : c;
     }),
     links: next.links,
-    boards: local.boards.map((b, i) => (i ? b : { ...b, positions, cardIds })),
+    boards: local.boards.map((b, i) =>
+      i ? b : { ...b, positions, cardIds, ...(frames && { frames }) },
+    ),
     share: { ...share, seq, pending },
   };
   return [base, next];

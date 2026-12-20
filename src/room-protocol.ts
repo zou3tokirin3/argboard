@@ -1,4 +1,4 @@
-import type { Op, OrderedOp, SyncOp } from "../ui/sync.ts";
+import { isFrame, type Op, type OrderedOp, type SyncOp } from "../ui/sync.ts";
 import type { Card, Link } from "../ui/types.ts";
 
 export { roomValid } from "../ui/sync.ts";
@@ -47,7 +47,7 @@ const recordValid = (
 ) =>
   required.every((f) => Object.hasOwn(v, f)) &&
   Object.entries(v).every(([f, x]) => Object.hasOwn(fields, f) && fields[f](x));
-const knownOps = ["name", "card", "cf", "pos", "link"];
+const knownOps = ["name", "card", "cf", "pos", "link", "frame"];
 function validOp(v: unknown): Op {
   if (!obj(v)) throw Error("op");
   // Unknown op kinds are relayed as-is; clients decide whether they understand them.
@@ -56,6 +56,13 @@ function validOp(v: unknown): Op {
   if (v.k === "name" && str(v.v)) return { k: "name", v: v.v };
   if (!id(v.id)) throw Error("id");
   const value = v.v;
+  if (v.k === "frame") {
+    if (value === null) return { k: "frame", id: v.id, v: null };
+    if (isFrame(value) && value.id === v.id) {
+      const { x, y, w, h, title } = value;
+      return { k: "frame", id: v.id, v: { id: v.id, x, y, w, h, title } };
+    }
+  }
   if (
     v.k === "cf" &&
     typeof v.f === "string" &&
