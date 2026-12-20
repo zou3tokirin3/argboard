@@ -264,3 +264,126 @@ test("frame button needs two placed cards and naming does not scroll", async ({
     server.kill();
   }
 });
+
+test("frame name stays usable when a card covers it", async ({ page }) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await expect
+      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
+      .toBe(true);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.goto(`${origin}/?test=1`);
+    await page.waitForFunction(
+      () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
+    );
+    const [a, b, cover] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [await t.addCard("A"), await t.addCard("B")];
+      ids.push(await t.addCard("Cover"));
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 100, 120);
+      await t.placeCardOnBoard(ids[1]!, 400, 120);
+      return ids as string[];
+    });
+    const node = (id: string) =>
+      `[data-testid="board-node"][data-card-id="${id}"]`;
+    // 配置すると最後のカードが選ばれるので、空きをクリックしてから2枚選ぶ。
+    await page
+      .getByTestId("board-canvas")
+      .click({ position: { x: 24, y: 24 } });
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await expect(page.getByTestId("frame-create")).toHaveCount(0);
+    await page.locator(`${node(b!)} .board-node__paper`).click();
+    await page.getByTestId("frame-create").click();
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("容疑者まわり");
+    await page.keyboard.press("Enter");
+    const label = page.getByTestId("frame-label");
+    await expect(label).toHaveText("容疑者まわり");
+
+    const named = await board(page);
+    const frame = named.frames![0]!;
+    await page.evaluate(
+      async ({ id, x, y, from, to }) => {
+        const t = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        await t.placeCardOnBoard(id, x, y);
+        await t.connectCards(from, to);
+      },
+      {
+        id: cover!,
+        x: frame.x,
+        y: frame.y - 46,
+        from: cover!,
+        to: a!,
+      },
+    );
+    const labelBox = await box(page, '[data-testid="frame-label"]');
+    const coverBox = await box(page, node(cover!));
+    expect(coverBox.x).toBeLessThan(labelBox.x + labelBox.width);
+    expect(coverBox.x + coverBox.width).toBeGreaterThan(labelBox.x);
+    expect(coverBox.y).toBeLessThan(labelBox.y + labelBox.height);
+    expect(coverBox.y + coverBox.height).toBeGreaterThan(labelBox.y);
+    const top = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return {
+        label: !!el?.closest('[data-testid="frame-label"]'),
+        card: !!el?.closest('[data-testid="board-node"]'),
+      };
+    }, middle(labelBox));
+    expect(top).toEqual({ label: true, card: false });
+
+    await label.click();
+    await expect(page.getByTestId("frame-handle-se")).toBeVisible();
+    await expect(page.locator(`${node(cover!)}.is-selected`)).toHaveCount(0);
+
+    await label.dblclick();
+    await expect(field).toBeFocused();
+    const fieldBox = await box(page, '[data-testid="frame-name-field"]');
+    const fieldTop = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.getAttribute("data-testid") === "frame-name-field";
+    }, middle(fieldBox));
+    expect(fieldTop).toBe(true);
+    await field.fill("名前を直す");
+    await page.keyboard.press("Enter");
+    await expect(label).toHaveText("名前を直す");
+
+    const area = await box(page, ".frame__face");
+    const beforePan = await board(page);
+    await drag(page, { x: area.x + 8, y: area.y + area.height - 30 }, 30, 20);
+    const panned = await board(page);
+    expect(panned.viewport!.x).toBeCloseTo((beforePan.viewport?.x ?? 0) + 30);
+    expect(panned.frames).toEqual(beforePan.frames);
+
+    // パターンBでは、カードを選んだときだけ右の編集欄と再生の入口が出る。
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await page.getByTestId("replay-enter").click();
+    await expect(page.getByTestId("replay-bar")).toBeVisible();
+    await expect(page.getByTestId("frame-label")).toHaveCount(0);
+    await expect(page.getByTestId("frame-handle-se")).toHaveCount(0);
+    await expect(page.getByTestId("frame-name-field")).toHaveCount(0);
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+    await page.getByTestId("replay-now").click();
+    await expect(label).toHaveText("名前を直す");
+
+    await label.click();
+    await page.keyboard.press("Delete");
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+    const end = await state(page);
+    expect(end.cards).toHaveLength(3);
+    expect(end.links).toHaveLength(1);
+    expect(end.boards[0]!.frames).toEqual([]);
+  } finally {
+    server.kill();
+  }
+});

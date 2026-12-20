@@ -5,6 +5,7 @@ import {
   type Corner,
   editingFrameId,
   FrameHandles,
+  FrameLabels,
   FrameLayer,
   FrameNameField,
 } from "./board-frames.tsx";
@@ -1622,11 +1623,7 @@ export function BoardView() {
           <g
             transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
           >
-            <FrameLayer
-              frames={frames}
-              zoom={viewport.zoom}
-              onLabelPointerDown={onFrameLabelPointerDown}
-            />
+            <FrameLayer frames={frames} />
             <g class="links links--visual">
               {visibleLinks.map((link) => (
                 <LinkVisual
@@ -1702,6 +1699,11 @@ export function BoardView() {
               positions={board.positions}
               cards={current.cards}
               selectedIds={selectedIds}
+            />
+            <FrameLabels
+              frames={frames}
+              zoom={viewport.zoom}
+              onLabelPointerDown={onFrameLabelPointerDown}
             />
             <FrameHandles
               frames={frames}

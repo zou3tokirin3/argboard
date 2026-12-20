@@ -26,16 +26,9 @@ const CORNERS = [
   { left: false, top: false, name: "se" },
 ];
 
-export function FrameLayer({
-  frames,
-  zoom,
-  onLabelPointerDown,
-}: {
-  frames: readonly Frame[];
-  zoom: number;
-  onLabelPointerDown: (event: PointerEvent, frameId: string) => void;
-}) {
-  // 大きい枠を奥に描く。小さい枠の名前が隠れないようにする。
+/** 枠の面は最奥のまま。名前はカードの上に置く。 */
+export function FrameLayer({ frames }: { frames: readonly Frame[] }) {
+  // 大きい枠を奥に描く。小さい枠が隠れないようにする。
   const ordered = [...frames].sort(
     (a, b) => b.w * b.h - a.w * a.h || a.id.localeCompare(b.id),
   );
@@ -55,33 +48,57 @@ export function FrameLayer({
             width={frame.w}
             height={frame.h}
           />
-          {editingFrameId.value === frame.id ? null : (
-            <g
-              transform={`translate(${frame.x} ${frame.y}) scale(${1 / zoom})`}
-            >
-              <foreignObject
-                class="frame__label-box"
-                x="0"
-                y={-(LABEL.height + LABEL.gap)}
-                width={frame.w * zoom}
-                height={LABEL.height}
-              >
-                <div
-                  class={`frame-label ${frame.title ? "" : "is-untitled"}`}
-                  data-testid="frame-label"
-                  title={frame.title || undefined}
-                  onPointerDown={(event) => onLabelPointerDown(event, frame.id)}
-                  onDblClick={() => {
-                    editingFrameId.value = frame.id;
-                  }}
-                >
-                  {frame.title || t("board.frame.untitled")}
-                </div>
-              </foreignObject>
-            </g>
-          )}
         </g>
       ))}
+    </g>
+  );
+}
+
+/** 名前はカードより前に置く。カードや糸が重なっても押せるようにする。 */
+export function FrameLabels({
+  frames,
+  zoom,
+  onLabelPointerDown,
+}: {
+  frames: readonly Frame[];
+  zoom: number;
+  onLabelPointerDown: (event: PointerEvent, frameId: string) => void;
+}) {
+  // 大きい枠を先に描く。小さい枠の名前が隠れないようにする。
+  const ordered = [...frames].sort(
+    (a, b) => b.w * b.h - a.w * a.h || a.id.localeCompare(b.id),
+  );
+  return (
+    <g class="frame-labels">
+      {ordered.map((frame) =>
+        editingFrameId.value === frame.id ? null : (
+          <g
+            key={frame.id}
+            transform={`translate(${frame.x} ${frame.y}) scale(${1 / zoom})`}
+          >
+            <foreignObject
+              class="frame__label-box"
+              x="0"
+              y={-(LABEL.height + LABEL.gap)}
+              width={frame.w * zoom}
+              height={LABEL.height}
+            >
+              <div
+                class={`frame-label ${frame.title ? "" : "is-untitled"}`}
+                data-testid="frame-label"
+                data-frame-id={frame.id}
+                title={frame.title || undefined}
+                onPointerDown={(event) => onLabelPointerDown(event, frame.id)}
+                onDblClick={() => {
+                  editingFrameId.value = frame.id;
+                }}
+              >
+                {frame.title || t("board.frame.untitled")}
+              </div>
+            </foreignObject>
+          </g>
+        ),
+      )}
     </g>
   );
 }
