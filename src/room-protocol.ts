@@ -51,7 +51,8 @@ const knownOps = ["name", "card", "cf", "pos", "link"];
 function validOp(v: unknown): Op {
   if (!obj(v)) throw Error("op");
   // Unknown op kinds are relayed as-is; clients decide whether they understand them.
-  if (typeof v.k === "string" && !knownOps.includes(v.k)) return v as unknown as Op;
+  if (typeof v.k === "string" && !knownOps.includes(v.k))
+    return v as unknown as Op;
   if (v.k === "name" && str(v.v)) return { k: "name", v: v.v };
   if (!id(v.id)) throw Error("id");
   const value = v.v;
