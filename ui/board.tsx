@@ -2,6 +2,13 @@ import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
 import {
+  type Corner,
+  editingFrameId,
+  FrameHandles,
+  FrameLayer,
+  FrameNameField,
+} from "./board-frames.tsx";
+import {
   type Box,
   cardBox,
   LABEL_HEIGHT,
@@ -20,7 +27,11 @@ import {
   type NodeDims,
   nodeDims,
 } from "./node-size.ts";
-import { focusReachableIds } from "./project.ts";
+import {
+  captureFrameMove,
+  type FrameMove,
+  focusReachableIds,
+} from "./project.ts";
 import {
   boardFilterSync,
   boardLitIds,
@@ -28,13 +39,17 @@ import {
   clearFocusView,
   clearReplay,
   commitCardPlacements,
+  commitFrameMove,
+  commitFrameResize,
   connectCards,
+  createFrame,
   expandFocusHops,
   flushSave,
   focusHops,
   focusOrigin,
   isReplaying,
   moveCardsOnBoardLocal,
+  moveFrameLocal,
   openStoryChrono,
   placeCardOnBoard,
   project,
@@ -46,6 +61,7 @@ import {
   selectedCardId,
   selectedCardIds,
   selectedLinkId,
+  selectFrame,
   setBoardViewportLocal,
   setFocusView,
   setReplayIndex,
@@ -54,6 +70,7 @@ import {
   spawnThoughtFromLink,
   stepReplay,
   toggleCardInSelection,
+  updateFrameLocal,
   viewProject,
 } from "./state.ts";
 import { collectTagUsage, fitTagsOneLine, normalizeTag } from "./tags.ts";
@@ -63,6 +80,11 @@ import { CARD_MIME } from "./types.ts";
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 2.5;
 const DEFAULT_DIMS = NODE_DIMS.m;
+/** 「枠で囲む」の余白と、つまみで縮められる下限。 */
+const FRAME_PADDING = 24;
+const FRAME_MIN = { w: 120, h: 80 };
+/** これより小さい動きは、押しただけとみなす（画面の px）。 */
+const DRAG_SLOP = 3;
 
 function sourceHost(url: string): string {
   try {
@@ -83,7 +105,20 @@ type Rubber = {
   targetId: string | null;
 };
 type Marquee = { x1: number; y1: number; x2: number; y2: number };
+/** 押した場所。`started` までは pointer を掴まず、ダブルクリックを通す。 */
+type Press = {
+  clientX: number;
+  clientY: number;
+  started: boolean;
+};
 type Drag =
+  | (Press & { type: "frame-move"; move: FrameMove })
+  | (Press & {
+      type: "frame-resize";
+      frameId: string;
+      corner: Corner;
+      origin: { x: number; y: number; w: number; h: number };
+    })
   | { type: "pan"; startX: number; startY: number; origin: Viewport }
   | {
       type: "node";
@@ -242,6 +277,49 @@ function clampZoom(zoom: number): number {
 function clearTextSelection(): void {
   const selection = globalThis.getSelection?.();
   selection?.removeAllRanges();
+}
+
+/** 角を引いた分だけ伸び縮みさせる。反対の角は動かさない。 */
+function resizedRect(
+  origin: { x: number; y: number; w: number; h: number },
+  corner: Corner,
+  dx: number,
+  dy: number,
+) {
+  // 下限より小さい枠が届いても、掴んだだけで広がらないようにする。
+  const w = Math.max(
+    Math.min(FRAME_MIN.w, origin.w),
+    origin.w + (corner.left ? -dx : dx),
+  );
+  const h = Math.max(
+    Math.min(FRAME_MIN.h, origin.h),
+    origin.h + (corner.top ? -dy : dy),
+  );
+  return {
+    x: corner.left ? origin.x + origin.w - w : origin.x,
+    y: corner.top ? origin.y + origin.h - h : origin.y,
+    w,
+    h,
+  };
+}
+
+/** 選んだカードがちょうど入る枠を作り、名前の欄を開く。 */
+function frameCards(cardIds: readonly string[]): void {
+  const board = primaryBoard(viewProject.value);
+  if (!board) return;
+  const cards = viewProject.value?.cards ?? [];
+  const boxes = cardIds
+    .filter((id) => board.positions[id])
+    .map((id) => cardBox(id, board.positions, cards));
+  if (boxes.length < 2) return;
+  const x = Math.min(...boxes.map((box) => box.x)) - FRAME_PADDING;
+  const y = Math.min(...boxes.map((box) => box.y)) - FRAME_PADDING;
+  const right = Math.max(...boxes.map((box) => box.x + box.w)) + FRAME_PADDING;
+  const bottom = Math.max(...boxes.map((box) => box.y + box.h)) + FRAME_PADDING;
+  const frame = createFrame(x, y, right - x, bottom - y, "");
+  if (!frame) return;
+  selectFrame(frame.id);
+  editingFrameId.value = frame.id;
 }
 
 function selectLink(linkId: string): void {
@@ -804,8 +882,10 @@ function FocusFloat(props: {
   cardFocusActive: boolean;
   hops: number;
   barAnchorId: string;
+  /** 2枚以上選んでいるときだけ渡す。 */
+  onFrame?: () => void;
 }) {
-  const { style, cardFocusActive, hops, barAnchorId } = props;
+  const { style, cardFocusActive, hops, barAnchorId, onFrame } = props;
   return (
     <div
       class="board__focus-float"
@@ -856,6 +936,17 @@ function FocusFloat(props: {
           path="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 12h1M20 12h1M12 3v1M12 20v1M5.6 5.6l.7.7M17.7 17.7l.7.7M17.7 5.6l-.7.7M5.6 18.4l.7-.7"
         />
       )}
+      {onFrame ? (
+        <IconButton
+          class="board__focus-icon"
+          testId="frame-create"
+          label={t("board.frame.create")}
+          onClick={onFrame}
+          viewBox="0 0 24 24"
+          strokeWidth={2.4}
+          path="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"
+        />
+      ) : null}
       <IconButton
         class="board__focus-icon"
         testId="story-chrono-set"
@@ -1024,6 +1115,45 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     canvasRef.current?.setPointerCapture(event.pointerId);
   }
 
+  function pressFrame(event: PointerEvent, frameId: string) {
+    event.stopPropagation();
+    event.preventDefault();
+    clearTextSelection();
+    selectFrame(frameId);
+    return {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      started: false,
+    };
+  }
+
+  function onFrameLabelPointerDown(event: PointerEvent, frameId: string) {
+    const current = project.value;
+    if (event.button !== 0 || isReplaying.value || !current) return;
+    const press = pressFrame(event, frameId);
+    const move = captureFrameMove(current, frameId);
+    if (move) dragRef.current = { type: "frame-move", move, ...press };
+  }
+
+  function onFrameHandlePointerDown(
+    event: PointerEvent,
+    frameId: string,
+    corner: Corner,
+  ) {
+    if (event.button !== 0 || isReplaying.value) return;
+    const origin = primaryBoard(viewProject.value)?.frames?.find(
+      (frame) => frame.id === frameId,
+    );
+    if (!origin) return;
+    dragRef.current = {
+      type: "frame-resize",
+      frameId,
+      corner,
+      origin,
+      ...pressFrame(event, frameId),
+    };
+  }
+
   function onThreadPointerDown(event: PointerEvent, cardId: string) {
     if (event.button !== 0 || isReplaying.value) return;
     event.stopPropagation();
@@ -1061,6 +1191,27 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
         y: drag.origin.y + (event.clientY - drag.startY),
         zoom: drag.origin.zoom,
       });
+      return;
+    }
+    if (drag.type === "frame-move" || drag.type === "frame-resize") {
+      const sx = event.clientX - drag.clientX;
+      const sy = event.clientY - drag.clientY;
+      if (!drag.started) {
+        if (Math.hypot(sx, sy) < DRAG_SLOP) return;
+        drag.started = true;
+        canvasRef.current?.setPointerCapture(event.pointerId);
+      }
+      const { zoom } = defaultViewport(
+        primaryBoard(viewProject.value)?.viewport,
+      );
+      if (drag.type === "frame-move") {
+        moveFrameLocal(drag.move, sx / zoom, sy / zoom);
+      } else {
+        updateFrameLocal(
+          drag.frameId,
+          resizedRect(drag.origin, drag.corner, sx / zoom, sy / zoom),
+        );
+      }
       return;
     }
     if (drag.type === "node") {
@@ -1120,6 +1271,14 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     if (!drag) return;
     if (drag.type === "pan") {
       await flushSave();
+      return;
+    }
+    if (drag.type === "frame-move") {
+      if (drag.started) await commitFrameMove(drag.move);
+      return;
+    }
+    if (drag.type === "frame-resize") {
+      if (drag.started) await commitFrameResize();
       return;
     }
     if (drag.type === "node") {
@@ -1209,6 +1368,8 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     onPaperPointerDown,
     onAdhesivePointerDown,
     onThreadPointerDown,
+    onFrameLabelPointerDown,
+    onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
     onWheel,
@@ -1236,6 +1397,8 @@ export function BoardView() {
     onPaperPointerDown,
     onAdhesivePointerDown,
     onThreadPointerDown,
+    onFrameLabelPointerDown,
+    onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
     onWheel,
@@ -1289,6 +1452,11 @@ export function BoardView() {
   const currentStep = stepIndex == null ? null : (steps[stepIndex] ?? null);
   const viewport = defaultViewport(board.viewport);
   const cardMap = new Map(current.cards.map((card) => [card.id, card]));
+  // 枠の履歴は残さないので、再生中は出さない。
+  const frames = replaying ? [] : (board.frames ?? []);
+  const editingFrame = frames.find(
+    (frame) => frame.id === editingFrameId.value,
+  );
   const tagCounts = new Map(
     collectTagUsage(current.cards).map((entry) => [entry.name, entry.count]),
   );
@@ -1366,8 +1534,12 @@ export function BoardView() {
         data-testid="board-canvas"
         onPointerDownCapture={(event) => {
           // ボードは pointerdown の標準動作を止めるので、欄は自然には閉じない。
-          if (!(event.target as Element).closest(".board__link-float")) {
+          const target = event.target as Element;
+          if (!target.closest(".board__link-float")) {
             labelEditor.value = null;
+          }
+          if (!target.closest(".board__frame-field")) {
+            editingFrameId.value = null;
           }
         }}
         onPointerDown={onCanvasPointerDown}
@@ -1384,6 +1556,21 @@ export function BoardView() {
             cardFocusActive={cardFocusActive}
             hops={hops}
             barAnchorId={barAnchorId}
+            onFrame={
+              !replaying && selectedCardIds.value.length >= 2
+                ? () => frameCards(selectedCardIds.value)
+                : undefined
+            }
+          />
+        ) : null}
+        {editingFrame ? (
+          <FrameNameField
+            key={editingFrame.id}
+            frame={editingFrame}
+            style={{
+              left: `${viewport.x + editingFrame.x * viewport.zoom}px`,
+              top: `${viewport.y + editingFrame.y * viewport.zoom}px`,
+            }}
           />
         ) : null}
         <LinkLabelFloat
@@ -1433,6 +1620,11 @@ export function BoardView() {
           <g
             transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
           >
+            <FrameLayer
+              frames={frames}
+              zoom={viewport.zoom}
+              onLabelPointerDown={onFrameLabelPointerDown}
+            />
             <g class="links links--visual">
               {visibleLinks.map((link) => (
                 <LinkVisual
@@ -1508,6 +1700,11 @@ export function BoardView() {
               positions={board.positions}
               cards={current.cards}
               selectedIds={selectedIds}
+            />
+            <FrameHandles
+              frames={frames}
+              zoom={viewport.zoom}
+              onPointerDown={onFrameHandlePointerDown}
             />
           </g>
         </svg>

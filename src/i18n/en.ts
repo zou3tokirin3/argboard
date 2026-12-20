@@ -286,6 +286,10 @@ export const en = {
   "board.link.named.label": "Thread: {label}",
   "board.link.endpoints.label": "Thread {from} → {to}",
   "board.link.add": "+ Short note",
+  "board.frame.create": "Frame selection",
+  "board.frame.untitled": "Frame",
+  "board.frame.name.label": "Frame name",
+  "board.frame.resize.label": "Resize frame",
   "lane.hops": "Story time · {hops}",
   "lane.origin.hint":
     "Cards with story time reachable by threads from “{title}”. Positions are not saved.",

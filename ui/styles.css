@@ -2895,6 +2895,70 @@
     cursor: pointer;
     white-space: nowrap;
   }
+  /* 枠の面は押せない。押せるのは名前と、選択中のつまみだけ。 */
+  .frame__face {
+    fill: rgb(0 0 0 / 2%);
+    stroke: rgb(0 0 0 / 15%);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+  .frame.is-selected .frame__face {
+    stroke: rgb(0 0 0 / 45%);
+  }
+  .frame__label-box {
+    overflow: visible;
+    pointer-events: none;
+  }
+  .frame-label {
+    width: fit-content;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+    font: 600 var(--text-sm) / 22px "IBM Plex Sans JP", sans-serif;
+    cursor: move;
+    pointer-events: auto;
+  }
+  .frame-label.is-untitled {
+    color: var(--muted);
+  }
+  .frame-handle {
+    pointer-events: all;
+  }
+  .frame-handle--nw,
+  .frame-handle--se {
+    cursor: nwse-resize;
+  }
+  .frame-handle--ne,
+  .frame-handle--sw {
+    cursor: nesw-resize;
+  }
+  .frame-handle__hit {
+    fill: transparent;
+  }
+  .frame-handle__face {
+    fill: var(--bg);
+    stroke: var(--ink);
+    stroke-width: 1.5;
+  }
+  /* 名前と同じ場所に出す。拡大率によらず同じ大きさ。 */
+  .board__frame-field {
+    position: absolute;
+    z-index: 3;
+    width: min(16em, 70vw);
+    height: 28px;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--ink);
+    font: 600 var(--text-sm) "IBM Plex Sans JP", sans-serif;
+    transform: translateY(calc(-100% - 8px));
+    user-select: text;
+    -webkit-user-select: text;
+  }
   .link__rubber {
     stroke: var(--accent);
     stroke-width: 2;

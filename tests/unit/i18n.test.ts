@@ -105,6 +105,7 @@ test("extracted surface contains no Japanese UI literals", () => {
     "ui/digging-controls.tsx",
     "ui/main.tsx",
     "ui/board.tsx",
+    "ui/board-frames.tsx",
     "ui/lane-view.tsx",
     "ui/stream-sticky-trail.tsx",
     "ui/media.ts",

@@ -1,0 +1,204 @@
+import * as cp from "node:child_process";
+import * as net from "node:net";
+import { expect, type Page, test } from "@playwright/test";
+
+function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const server = net.createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address() as net.AddressInfo;
+      server.close(() => resolve(addr.port));
+    });
+  });
+}
+
+type State = {
+  cards: { id: string }[];
+  links: unknown[];
+  boards: {
+    positions: Record<string, { x: number; y: number }>;
+    viewport?: { x: number; y: number; zoom: number };
+    frames?: {
+      title: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+    }[];
+  }[];
+};
+type TestApi = {
+  createProject: (name: string) => Promise<unknown>;
+  getState: () => State;
+  addCard: (title: string) => Promise<string | null>;
+  setAppMode: (mode: "contemplate") => Promise<void>;
+  setPanelPhase: (phase: "closed") => Promise<void>;
+  placeCardOnBoard: (id: string, x: number, y: number) => Promise<void>;
+  connectCards: (from: string, to: string) => Promise<string | null>;
+};
+const state = (page: Page) =>
+  page.evaluate(() =>
+    (
+      globalThis as unknown as { __argboardTest: TestApi }
+    ).__argboardTest.getState(),
+  );
+const board = async (page: Page) => (await state(page)).boards[0]!;
+
+async function box(page: Page, selector: string) {
+  const result = await page.locator(selector).boundingBox();
+  if (!result) throw new Error(`${selector} is not on screen`);
+  return result;
+}
+
+async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  dx: number,
+  dy: number,
+) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx, from.y + dy, { steps: 6 });
+  await page.mouse.up();
+}
+
+const middle = (b: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+
+test("frames can be created, named, moved, resized and removed", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await expect
+      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
+      .toBe(true);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.goto(`${origin}/?test=1`);
+    await page.waitForFunction(
+      () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
+    );
+    const [a, b, c] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [await t.addCard("A"), await t.addCard("B")];
+      ids.push(await t.addCard("C"));
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 100, 120);
+      await t.placeCardOnBoard(ids[1]!, 400, 120);
+      await t.placeCardOnBoard(ids[2]!, 100, 500);
+      await t.connectCards(ids[0]!, ids[2]!);
+      return ids as string[];
+    });
+    const node = (id: string) =>
+      `[data-testid="board-node"][data-card-id="${id}"]`;
+
+    // 2枚選ぶと「枠で囲む」が出る。作ると名前の欄が開く。
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await expect(page.getByTestId("frame-create")).toHaveCount(0);
+    await page.locator(`${node(b!)} .board-node__paper`).click();
+    await page.getByTestId("frame-create").click();
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("容疑者まわり");
+    await page.keyboard.press("Enter");
+    await expect(field).toHaveCount(0);
+    const label = page.getByTestId("frame-label");
+    await expect(label).toHaveText("容疑者まわり");
+    const face = ".frame__face";
+
+    // 名前は枠の左上の外側。
+    const l = await box(page, '[data-testid="frame-label"]');
+    const f = await box(page, face);
+    expect(l.y + l.height).toBeLessThan(f.y);
+    expect(Math.abs(l.x - f.x)).toBeLessThan(2);
+
+    // ダブルクリックで直し、Esc は捨てる。
+    await label.dblclick();
+    await expect(field).toBeFocused();
+    await field.fill("捨てる");
+    await page.keyboard.press("Escape");
+    await expect(label).toHaveText("容疑者まわり");
+
+    // 名前をドラッグすると、中のカードだけが動く。
+    const before = await board(page);
+    await drag(
+      page,
+      middle(await box(page, '[data-testid="frame-label"]')),
+      40,
+      30,
+    );
+    const moved = await board(page);
+    for (const id of [a!, b!]) {
+      expect(moved.positions[id]!.x - before.positions[id]!.x).toBeCloseTo(40);
+      expect(moved.positions[id]!.y - before.positions[id]!.y).toBeCloseTo(30);
+    }
+    expect(moved.positions[c!]).toEqual(before.positions[c!]);
+    expect(moved.frames![0]!.x - before.frames![0]!.x).toBeCloseTo(40);
+
+    // つまみは枠だけを伸び縮みさせる。
+    await drag(
+      page,
+      middle(await box(page, '[data-testid="frame-handle-se"]')),
+      50,
+      60,
+    );
+    const resized = await board(page);
+    expect(resized.frames![0]!.w - moved.frames![0]!.w).toBeCloseTo(50);
+    expect(resized.frames![0]!.h - moved.frames![0]!.h).toBeCloseTo(60);
+    expect(resized.positions).toEqual(moved.positions);
+    await drag(
+      page,
+      middle(await box(page, '[data-testid="frame-handle-nw"]')),
+      -20,
+      -10,
+    );
+    const grown = await board(page);
+    expect(grown.frames![0]!.x - resized.frames![0]!.x).toBeCloseTo(-20);
+    expect(grown.frames![0]!.w - resized.frames![0]!.w).toBeCloseTo(20);
+
+    // 面をドラッグするとボードが動き、枠は動かない。
+    const area = await box(page, face);
+    await drag(page, { x: area.x + 8, y: area.y + area.height - 30 }, 30, 20);
+    const panned = await board(page);
+    expect(panned.viewport!.x).toBeCloseTo((grown.viewport?.x ?? 0) + 30);
+    expect(panned.frames).toEqual(grown.frames);
+
+    // 0.4倍でも名前は同じ大きさ。
+    const canvas = await box(page, '[data-testid="board-canvas"]');
+    await page.mouse.move(canvas.x + 500, canvas.y + 400);
+    await page.keyboard.down("Control");
+    for (let i = 0; i < 16; i++) await page.mouse.wheel(0, 100);
+    await page.keyboard.up("Control");
+    await expect
+      .poll(async () => (await board(page)).viewport?.zoom)
+      .toBeCloseTo(0.4);
+    const small = await box(page, '[data-testid="frame-label"]');
+    expect(small.height).toBeCloseTo(l.height, 0);
+    await page.screenshot({ path: "test-results/frame-zoom-040.png" });
+
+    // Delete で消えるのは枠だけ。
+    await label.click();
+    await expect(page.getByTestId("frame-handle-se")).toBeVisible();
+    await page.screenshot({ path: "test-results/frame-selected.png" });
+    await page.keyboard.press("Delete");
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+    const end = await state(page);
+    expect(end.cards).toHaveLength(3);
+    expect(end.links).toHaveLength(1);
+    expect(end.boards[0]!.frames).toEqual([]);
+  } finally {
+    server.kill();
+  }
+});

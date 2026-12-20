@@ -21,6 +21,7 @@ import {
   commitExploreImageDraft,
   connectCards,
   createProject,
+  deleteFrame,
   exploreComposeCardId,
   exploreImageDraft,
   exportProject,
@@ -49,6 +50,7 @@ import {
   selectCardFromBoard,
   selectCardFromStream,
   selectedCardId,
+  selectedFrameId,
   selectedLinkId,
   selectSingleCard,
   setAppMode,
@@ -912,6 +914,12 @@ function App() {
           target.tagName === "TEXTAREA" ||
           target.isContentEditable)
       ) {
+        return;
+      }
+      const frameId = selectedFrameId.value;
+      if (frameId) {
+        event.preventDefault();
+        void deleteFrame(frameId);
         return;
       }
       const linkId = selectedLinkId.value;

@@ -154,6 +154,8 @@ export const selectedCardId = signal<string | null>(null);
 /** Session-only multi-select (T032). Primary is selectedCardId (last id). */
 export const selectedCardIds = signal<string[]>([]);
 export const selectedLinkId = signal<string | null>(null);
+/** Session-only. Exclusive with card and link selection. */
+export const selectedFrameId = signal<string | null>(null);
 
 /** Replace card selection; primary = last id. Clears link selection. */
 export function setSelectedCards(ids: readonly string[]): void {
@@ -167,11 +169,19 @@ export function setSelectedCards(ids: readonly string[]): void {
   selectedCardIds.value = unique;
   selectedCardId.value = unique[unique.length - 1] ?? null;
   selectedLinkId.value = null;
+  selectedFrameId.value = null;
 }
 
 export function clearCardSelection(): void {
   selectedCardIds.value = [];
   selectedCardId.value = null;
+  selectedFrameId.value = null;
+}
+
+export function selectFrame(frameId: string): void {
+  clearCardSelection();
+  selectedLinkId.value = null;
+  selectedFrameId.value = frameId;
 }
 
 /** Explore image reference (T054): large preview while capturing from that card. */
@@ -2079,7 +2089,26 @@ export async function deleteFrame(frameId: string): Promise<void> {
   const current = assertWritable();
   if (!current) return;
   const next = applyDeleteFrame(current, frameId);
-  if (next) await persist(next);
+  if (!next) return;
+  if (selectedFrameId.value === frameId) selectedFrameId.value = null;
+  await persist(next);
+}
+
+/** Resize frames: show the new size without saving. */
+export function updateFrameLocal(
+  frameId: string,
+  patch: Partial<Omit<Frame, "id">>,
+): void {
+  const current = assertWritable();
+  if (!current) return;
+  const next = applyUpdateFrame(current, frameId, patch);
+  if (next) patchProjectLocal(next);
+}
+
+/** Persist what `updateFrameLocal` showed. */
+export async function commitFrameResize(): Promise<void> {
+  const current = assertWritable();
+  if (current) await persist(current);
 }
 
 /** Drag frames: offset what was captured when the drag started. */
