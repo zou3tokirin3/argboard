@@ -1498,6 +1498,8 @@ export function BoardView() {
       : sel && board.positions[sel]
         ? sel
         : null;
+  // 枠は配置済みのカードだけを囲む。2枚に満たなければボタンを出さない。
+  const framable = selectedCardIds.value.filter((id) => board.positions[id]);
   const barAnchorPos = barAnchorId ? board.positions[barAnchorId] : undefined;
   const barDims = barAnchorId
     ? dimsForCardId(barAnchorId, current.cards)
@@ -1557,8 +1559,8 @@ export function BoardView() {
             hops={hops}
             barAnchorId={barAnchorId}
             onFrame={
-              !replaying && selectedCardIds.value.length >= 2
-                ? () => frameCards(selectedCardIds.value)
+              !replaying && framable.length >= 2
+                ? () => frameCards(framable)
                 : undefined
             }
           />

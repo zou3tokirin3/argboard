@@ -156,7 +156,8 @@ export function FrameNameField({
     await updateFrame(frame.id, { title: value });
   }, [frame.id]);
   useEffect(() => {
-    ref.current?.focus();
+    // 欄が画面の外でも、ボードをスクロールさせない。
+    ref.current?.focus({ preventScroll: true });
     ref.current?.select();
     const unregister = registerPendingEditFlusher(save);
     return () => {

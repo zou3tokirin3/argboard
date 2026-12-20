@@ -29,6 +29,7 @@ type State = {
 };
 type TestApi = {
   createProject: (name: string) => Promise<unknown>;
+  selectSingleCard: (id: string) => void;
   getState: () => State;
   addCard: (title: string) => Promise<string | null>;
   setAppMode: (mode: "contemplate") => Promise<void>;
@@ -198,6 +199,67 @@ test("frames can be created, named, moved, resized and removed", async ({
     expect(end.cards).toHaveLength(3);
     expect(end.links).toHaveLength(1);
     expect(end.boards[0]!.frames).toEqual([]);
+  } finally {
+    server.kill();
+  }
+});
+
+test("frame button needs two placed cards and naming does not scroll", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await expect
+      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
+      .toBe(true);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.goto(`${origin}/?test=1`);
+    await page.waitForFunction(
+      () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
+    );
+    // A と B は右の端に置き、名前の欄がボードからはみ出るようにする。
+    const [a, b, unplaced] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [await t.addCard("A"), await t.addCard("B")];
+      ids.push(await t.addCard("未配置"));
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      const width = document.querySelector(
+        '[data-testid="board-canvas"]',
+      )!.clientWidth;
+      await t.placeCardOnBoard(ids[0]!, width - 100, 200);
+      await t.placeCardOnBoard(ids[1]!, width - 100, 360);
+      return ids as string[];
+    });
+    const paper = (id: string) =>
+      page.locator(
+        `[data-testid="board-node"][data-card-id="${id}"] .board-node__paper`,
+      );
+    await page.evaluate((id) => {
+      (
+        globalThis as unknown as { __argboardTest: TestApi }
+      ).__argboardTest.selectSingleCard(id);
+    }, unplaced!);
+    await paper(a!).click({ position: { x: 20, y: 60 } });
+    await expect(page.getByTestId("board-focus")).toBeVisible();
+    await expect(page.getByTestId("frame-create")).toHaveCount(0);
+    await paper(b!).click({ position: { x: 20, y: 60 } });
+    // click() はボタンを見せようとしてボードをスクロールするので、使わない。
+    await page.getByTestId("frame-create").dispatchEvent("click");
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("右の端");
+    const scroll = await page
+      .getByTestId("board-canvas")
+      .evaluate((el) => [el.scrollLeft, el.scrollTop]);
+    expect(scroll).toEqual([0, 0]);
   } finally {
     server.kill();
   }
