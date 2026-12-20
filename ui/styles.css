@@ -2564,7 +2564,7 @@
   .board__link-front .link__stroke {
     stroke-width: 8;
   }
-  /* 名前だけを、選択バーと糸のラベルバーより前に置く。面とつまみは動かさない。 */
+  /* 名前と選択中のつまみを、選択バーと糸のラベルバーより前に置く。つまみは名前より前。 */
   .board__frame-labels {
     z-index: 4;
   }

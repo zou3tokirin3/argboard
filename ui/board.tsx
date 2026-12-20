@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
 import {
   type Corner,
@@ -214,6 +214,69 @@ function primaryBoard(
   p: { boards: Board[] } | null | undefined,
 ): Board | undefined {
   return p?.boards[0];
+}
+
+type Shift = { x: number; y: number };
+const NO_SHIFT: Shift = { x: 0, y: 0 };
+const LABEL_CLEAR = 4;
+
+function overlapsRect(
+  a: { left: number; right: number; top: number; bottom: number },
+  b: { left: number; right: number; top: number; bottom: number },
+) {
+  return (
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  );
+}
+
+/** 名前と重なるバーは、名前の上か下へずらして両方押せるようにする。 */
+function shiftClearOfFrameLabels(
+  canvas: HTMLElement,
+  el: HTMLElement,
+  current: Shift,
+): Shift {
+  const canvasRect = canvas.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  const base = {
+    left: rect.left - current.x,
+    right: rect.right - current.x,
+    top: rect.top - current.y,
+    bottom: rect.bottom - current.y,
+  };
+  const hits = [...canvas.querySelectorAll(".frame-label")]
+    .map((node) => node.getBoundingClientRect())
+    .filter((label) => overlapsRect(base, label));
+  if (hits.length === 0) return NO_SHIFT;
+  const topMost = Math.min(...hits.map((label) => label.top));
+  const bottomMost = Math.max(...hits.map((label) => label.bottom));
+  const up = topMost - LABEL_CLEAR - base.bottom;
+  if (base.top + up >= canvasRect.top + LABEL_CLEAR) return { x: 0, y: up };
+  return { x: 0, y: bottomMost + LABEL_CLEAR - base.top };
+}
+
+function useShiftClearOfLabels(
+  canvasRef: { current: HTMLDivElement | null },
+  selector: string,
+  active: boolean,
+  stamp: string,
+): Shift {
+  const [shift, setShift] = useState<Shift>(NO_SHIFT);
+  useLayoutEffect(() => {
+    if (!active) {
+      setShift((current) =>
+        current.x === 0 && current.y === 0 ? current : NO_SHIFT,
+      );
+      return;
+    }
+    const canvas = canvasRef.current;
+    const el = canvas?.querySelector<HTMLElement>(selector);
+    if (!canvas || !el) return;
+    const next = shiftClearOfFrameLabels(canvas, el, shift);
+    setShift((current) =>
+      current.x === next.x && current.y === next.y ? current : next,
+    );
+  }, [active, stamp, shift, canvasRef, selector]);
+  return shift;
 }
 
 type IconButtonProps = {
@@ -524,7 +587,7 @@ function LinkLabelField({
   style,
 }: {
   link: Link;
-  style: { left: string; top: string };
+  style: { left: string; top: string; transform: string };
 }) {
   const close = () => {
     labelEditor.value = null;
@@ -559,10 +622,14 @@ function LinkLabelFloat({
   links,
   geometries,
   viewport,
+  canvasRef,
+  stamp,
 }: {
   links: Link[];
   geometries: ReadonlyMap<string, LinkGeometry>;
   viewport: Viewport;
+  canvasRef: { current: HTMLDivElement | null };
+  stamp: string;
 }) {
   const editor = labelEditor.value;
   const replaying = isReplaying.value;
@@ -578,15 +645,26 @@ function LinkLabelFloat({
     if (lost) labelEditor.value = null;
   }, [lost]);
   const geometry = link && geometries.get(link.id);
-  if (replaying || !link || !geometry) return null;
-  const x = link.label ? geometry.labelX : geometry.mx;
-  const y = link.label ? geometry.labelY : geometry.my;
+  const visible = !replaying && !!link && !!geometry;
+  const x = link && geometry ? (link.label ? geometry.labelX : geometry.mx) : 0;
+  const y = link && geometry ? (link.label ? geometry.labelY : geometry.my) : 0;
   const style = {
     left: `${viewport.x + x * viewport.zoom}px`,
     top: `${viewport.y + y * viewport.zoom}px`,
   };
+  const shift = useShiftClearOfLabels(
+    canvasRef,
+    ".board__link-float",
+    visible && !(link?.label && !editor?.field),
+    `${stamp}:${style.left}:${style.top}:${editor?.field ? "field" : "add"}:${link?.id ?? ""}`,
+  );
+  if (!visible || !link) return null;
+  const shifted = {
+    ...style,
+    transform: `translate(-50%, -50%) translate(${shift.x}px, ${shift.y}px)`,
+  };
   if (editor?.field) {
-    return <LinkLabelField key={link.id} link={link} style={style} />;
+    return <LinkLabelField key={link.id} link={link} style={shifted} />;
   }
   if (link.label) return null;
   return (
@@ -594,7 +672,7 @@ function LinkLabelFloat({
       type="button"
       class="board__link-float board__link-add"
       data-testid="link-label-add"
-      style={style}
+      style={shifted}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={() => {
         labelEditor.value = { linkId: link.id, field: true };
@@ -880,13 +958,29 @@ function ReplayBar(props: {
 
 function FocusFloat(props: {
   style: { left: string; top: string };
+  canvasRef: { current: HTMLDivElement | null };
+  stamp: string;
   cardFocusActive: boolean;
   hops: number;
   barAnchorId: string;
   /** 2枚以上選んでいるときだけ渡す。 */
   onFrame?: () => void;
 }) {
-  const { style, cardFocusActive, hops, barAnchorId, onFrame } = props;
+  const {
+    style,
+    canvasRef,
+    stamp,
+    cardFocusActive,
+    hops,
+    barAnchorId,
+    onFrame,
+  } = props;
+  const shift = useShiftClearOfLabels(
+    canvasRef,
+    '[data-testid="board-focus"]',
+    true,
+    `${stamp}:${style.left}:${style.top}:${cardFocusActive}:${onFrame ? "frame" : "plain"}`,
+  );
   return (
     <div
       class="board__focus-float"
@@ -894,7 +988,10 @@ function FocusFloat(props: {
       title={
         cardFocusActive ? t("board.focus.active.tip") : t("board.focus.tip")
       }
-      style={style}
+      style={{
+        ...style,
+        transform: `translate(-50%, -100%) translate(${shift.x}px, ${shift.y}px)`,
+      }}
       onPointerDown={(event) => event.stopPropagation()}
     >
       {cardFocusActive ? (
@@ -1556,6 +1653,13 @@ export function BoardView() {
         {focusBarStyle && barAnchorId ? (
           <FocusFloat
             style={focusBarStyle}
+            canvasRef={canvasRef}
+            stamp={`${viewport.x}:${viewport.y}:${viewport.zoom}:${frames
+              .map(
+                (frame) =>
+                  `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}`,
+              )
+              .join(",")}`}
             cardFocusActive={cardFocusActive}
             hops={hops}
             barAnchorId={barAnchorId}
@@ -1580,6 +1684,13 @@ export function BoardView() {
           links={visibleLinks}
           geometries={geometries}
           viewport={viewport}
+          canvasRef={canvasRef}
+          stamp={`${viewport.x}:${viewport.y}:${viewport.zoom}:${frames
+            .map(
+              (frame) =>
+                `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}`,
+            )
+            .join(",")}`}
         />
         {boardFilterSync.value ? (
           <div
@@ -1700,11 +1811,6 @@ export function BoardView() {
               cards={current.cards}
               selectedIds={selectedIds}
             />
-            <FrameHandles
-              frames={frames}
-              zoom={viewport.zoom}
-              onPointerDown={onFrameHandlePointerDown}
-            />
           </g>
         </svg>
         <svg
@@ -1718,6 +1824,11 @@ export function BoardView() {
               frames={frames}
               zoom={viewport.zoom}
               onLabelPointerDown={onFrameLabelPointerDown}
+            />
+            <FrameHandles
+              frames={frames}
+              zoom={viewport.zoom}
+              onPointerDown={onFrameHandlePointerDown}
             />
           </g>
         </svg>

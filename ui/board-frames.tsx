@@ -104,7 +104,7 @@ export function FrameLabels({
   );
 }
 
-/** つまみはカードより前に置く。角にカードがあっても押せるようにする。 */
+/** つまみは名前より前に置く。重なった枠の名前があっても掴めるようにする。 */
 export function FrameHandles({
   frames,
   zoom,
