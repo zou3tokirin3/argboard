@@ -285,6 +285,7 @@ export const en = {
   "lane.order.suspicious": "Order may be wrong",
   "board.link.named.label": "Thread: {label}",
   "board.link.endpoints.label": "Thread {from} → {to}",
+  "board.link.add": "+ Short note",
   "lane.hops": "Story time · {hops}",
   "lane.origin.hint":
     "Cards with story time reachable by threads from “{title}”. Positions are not saved.",

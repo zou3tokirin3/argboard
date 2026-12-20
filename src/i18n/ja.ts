@@ -278,6 +278,7 @@ export const ja = {
   "lane.order.suspicious": "順が怪しい",
   "board.link.named.label": "糸: {label}",
   "board.link.endpoints.label": "糸 {from} → {to}",
+  "board.link.add": "＋ひとこと",
   "lane.hops": "作中 · {hops}",
   "lane.origin.hint": "「{title}」から糸で届く作中時間つき。配置は覚えません。",
   "stream.stickyTrail.label": "上にスクロールした親",

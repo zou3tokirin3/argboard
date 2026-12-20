@@ -4,6 +4,7 @@ import { CardImageField } from "./card-image-field.tsx";
 import { CardRoleToggle } from "./card-role-toggle.tsx";
 import { IconTip } from "./icon-tip.tsx";
 import { ImageOverlay } from "./image-overlay.tsx";
+import { isCommitEnter, useLinkLabelDraft } from "./link-label-draft.ts";
 import { isLocalMediaRef } from "./media.ts";
 import {
   attachTagToCards,
@@ -304,10 +305,9 @@ function InspectorEditor() {
   const pendingOgpImageRef = useRef<string | null | undefined>(undefined);
   const [storyWhen, setStoryWhen] = useState("");
   const [storyUntil, setStoryUntil] = useState("");
-  const [label, setLabel] = useState("");
+  const labelProps = useLinkLabelDraft(link, replaying);
   const titleRef = useRef<HTMLInputElement>(null);
   const prevCardIdRef = useRef<string | undefined>();
-  const prevLinkIdRef = useRef<string | undefined>();
   const fieldsRef = useRef({
     title: "",
     body: "",
@@ -315,9 +315,6 @@ function InspectorEditor() {
     storyWhen: "",
     storyUntil: "",
   });
-  const labelRef = useRef("");
-  const labelDirtyRef = useRef(false);
-  const labelStartRef = useRef("");
   const composingRef = useRef(false);
   type Field = keyof typeof fieldsRef.current;
   const startsRef = useRef<Partial<Record<Field, string>>>({});
@@ -360,36 +357,16 @@ function InspectorEditor() {
     if (Object.keys(patch).length) await updateCard(id, patch);
   }, []);
 
-  const saveLinkLabel = useCallback(async (linkId: string) => {
-    if (isReplaying.value || !labelDirtyRef.current) return;
-    labelDirtyRef.current = false;
-    const current = viewProject.value?.links.find((item) => item.id === linkId);
-    if (!current) return;
-    const value = labelRef.current;
-    const changed = value !== labelStartRef.current;
-    labelRef.current = changed ? value : (current.label ?? "");
-    setLabel(labelRef.current);
-    if (changed && value !== (current.label ?? ""))
-      await updateLink(linkId, { label: value });
-  }, []);
-
   useEffect(
     () =>
       registerPendingEditFlusher(async () => {
         if (singleCardEditId) await saveCardFields(singleCardEditId);
-        if (link?.id) await saveLinkLabel(link.id);
       }),
-    [singleCardEditId, link?.id, saveCardFields, saveLinkLabel],
+    [singleCardEditId, saveCardFields],
   );
 
   function confirmEnter(event: KeyboardEvent & { currentTarget: HTMLElement }) {
-    if (
-      event.key === "Enter" &&
-      !event.shiftKey &&
-      !event.isComposing &&
-      event.keyCode !== 229 &&
-      !composingRef.current
-    ) {
+    if (isCommitEnter(event, composingRef.current)) {
       event.preventDefault();
       event.currentTarget.blur();
     }
@@ -476,31 +453,12 @@ function InspectorEditor() {
   ]);
 
   useEffect(() => {
-    const id = link?.id;
-    const idChanged = id !== prevLinkIdRef.current;
-    prevLinkIdRef.current = id;
-    if (replaying || idChanged || !labelDirtyRef.current) {
-      labelRef.current = link?.label ?? "";
-      labelDirtyRef.current = false;
-      setLabel(link?.label ?? "");
-    }
-  }, [link?.id, link?.label, replaying]);
-
-  useEffect(() => {
     if (!singleCardEditId) return;
     const id = singleCardEditId;
     return () => {
       void saveCardFields(id);
     };
   }, [singleCardEditId, saveCardFields]);
-
-  useEffect(() => {
-    const linkId = link?.id;
-    if (!linkId) return;
-    return () => {
-      void saveLinkLabel(linkId);
-    };
-  }, [link?.id, saveLinkLabel]);
 
   useEffect(() => {
     if (!card?.id) return;
@@ -534,25 +492,8 @@ function InspectorEditor() {
           <input
             type="text"
             data-testid="link-label-input"
-            value={label}
             placeholder={t("inspector.link.placeholder")}
-            disabled={replaying}
-            {...compositionHandlers}
-            onCompositionEnd={(event) => {
-              composingRef.current = false;
-              if (document.activeElement !== event.currentTarget)
-                void saveLinkLabel(link.id);
-            }}
-            onInput={(event) => {
-              if (!labelDirtyRef.current)
-                labelStartRef.current = labelRef.current;
-              labelRef.current = event.currentTarget.value;
-              labelDirtyRef.current = true;
-              setLabel(event.currentTarget.value);
-            }}
-            onBlur={() => {
-              if (!composingRef.current) void saveLinkLabel(link.id);
-            }}
+            {...labelProps}
           />
         </label>
         <label class="inspector__field">

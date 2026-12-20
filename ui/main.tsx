@@ -142,7 +142,7 @@ declare global {
       switchProject: (id: string) => Promise<void>;
       listProjects: () => unknown;
       placeCardOnBoard: (cardId: string, x: number, y: number) => Promise<void>;
-      connectCards: (fromId: string, toId: string) => Promise<void>;
+      connectCards: (fromId: string, toId: string) => Promise<string | null>;
       spawnThoughtFromLink: (
         fromId: string,
         x: number,
