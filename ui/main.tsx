@@ -21,6 +21,8 @@ import {
   commitExploreImageDraft,
   connectCards,
   createProject,
+  deleteFrame,
+  enterReplay,
   exploreComposeCardId,
   exploreImageDraft,
   exportProject,
@@ -49,6 +51,7 @@ import {
   selectCardFromBoard,
   selectCardFromStream,
   selectedCardId,
+  selectedFrameId,
   selectedLinkId,
   selectSingleCard,
   setAppMode,
@@ -154,6 +157,7 @@ declare global {
       ) => Promise<void>;
       setAppMode: (mode: "explore" | "contemplate") => Promise<void>;
       setPanelPhase: (phase: "wide" | "rail" | "closed") => Promise<void>;
+      enterReplay: () => void;
       commitExploreImageDraft: () => Promise<string | null>;
       patchExploreImageDraft: (patch: {
         title?: string;
@@ -914,6 +918,12 @@ function App() {
       ) {
         return;
       }
+      const frameId = selectedFrameId.value;
+      if (frameId) {
+        event.preventDefault();
+        void deleteFrame(frameId);
+        return;
+      }
       const linkId = selectedLinkId.value;
       if (linkId) {
         event.preventDefault();
@@ -954,6 +964,7 @@ if (isTest) {
     updateLink,
     setAppMode,
     setPanelPhase,
+    enterReplay,
     pasteExploreImage,
     commitExploreImageDraft,
     patchExploreImageDraft,
