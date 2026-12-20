@@ -22,6 +22,7 @@ import {
   connectCards,
   createProject,
   deleteFrame,
+  enterReplay,
   exploreComposeCardId,
   exploreImageDraft,
   exportProject,
@@ -156,6 +157,7 @@ declare global {
       ) => Promise<void>;
       setAppMode: (mode: "explore" | "contemplate") => Promise<void>;
       setPanelPhase: (phase: "wide" | "rail" | "closed") => Promise<void>;
+      enterReplay: () => void;
       commitExploreImageDraft: () => Promise<string | null>;
       patchExploreImageDraft: (patch: {
         title?: string;
@@ -962,6 +964,7 @@ if (isTest) {
     updateLink,
     setAppMode,
     setPanelPhase,
+    enterReplay,
     pasteExploreImage,
     commitExploreImageDraft,
     patchExploreImageDraft,

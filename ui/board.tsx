@@ -1700,15 +1700,24 @@ export function BoardView() {
               cards={current.cards}
               selectedIds={selectedIds}
             />
-            <FrameLabels
-              frames={frames}
-              zoom={viewport.zoom}
-              onLabelPointerDown={onFrameLabelPointerDown}
-            />
             <FrameHandles
               frames={frames}
               zoom={viewport.zoom}
               onPointerDown={onFrameHandlePointerDown}
+            />
+          </g>
+        </svg>
+        <svg
+          class="board__frame-labels"
+          style="position:absolute;inset:0;pointer-events:none"
+        >
+          <g
+            transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
+          >
+            <FrameLabels
+              frames={frames}
+              zoom={viewport.zoom}
+              onLabelPointerDown={onFrameLabelPointerDown}
             />
           </g>
         </svg>

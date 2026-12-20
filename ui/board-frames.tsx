@@ -26,12 +26,16 @@ const CORNERS = [
   { left: false, top: false, name: "se" },
 ];
 
-/** 枠の面は最奥のまま。名前はカードの上に置く。 */
-export function FrameLayer({ frames }: { frames: readonly Frame[] }) {
-  // 大きい枠を奥に描く。小さい枠が隠れないようにする。
-  const ordered = [...frames].sort(
+/** 大きい枠を先に描く。小さい枠と、その名前が隠れないようにする。 */
+function orderFrames(frames: readonly Frame[]): Frame[] {
+  return [...frames].sort(
     (a, b) => b.w * b.h - a.w * a.h || a.id.localeCompare(b.id),
   );
+}
+
+/** 枠の面は最奥のまま。名前はカードの上に置く。 */
+export function FrameLayer({ frames }: { frames: readonly Frame[] }) {
+  const ordered = orderFrames(frames);
   return (
     <g class="frames">
       {ordered.map((frame) => (
@@ -64,10 +68,7 @@ export function FrameLabels({
   zoom: number;
   onLabelPointerDown: (event: PointerEvent, frameId: string) => void;
 }) {
-  // 大きい枠を先に描く。小さい枠の名前が隠れないようにする。
-  const ordered = [...frames].sort(
-    (a, b) => b.w * b.h - a.w * a.h || a.id.localeCompare(b.id),
-  );
+  const ordered = orderFrames(frames);
   return (
     <g class="frame-labels">
       {ordered.map((frame) =>

@@ -36,6 +36,7 @@ type TestApi = {
   setPanelPhase: (phase: "closed") => Promise<void>;
   placeCardOnBoard: (id: string, x: number, y: number) => Promise<void>;
   connectCards: (from: string, to: string) => Promise<string | null>;
+  enterReplay: () => void;
 };
 const state = (page: Page) =>
   page.evaluate(() =>
@@ -69,6 +70,39 @@ const middle = (b: {
   width: number;
   height: number;
 }) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+
+function overlaps(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+) {
+  return (
+    a.x < b.x + b.width &&
+    a.x + a.width > b.x &&
+    a.y < b.y + b.height &&
+    a.y + a.height > b.y
+  );
+}
+
+function overlapMiddle(
+  a: { x: number; y: number; width: number; height: number },
+  b: { x: number; y: number; width: number; height: number },
+) {
+  const x = Math.max(a.x, b.x);
+  const y = Math.max(a.y, b.y);
+  const right = Math.min(a.x + a.width, b.x + b.width);
+  const bottom = Math.min(a.y + a.height, b.y + b.height);
+  return { x: (x + right) / 2, y: (y + bottom) / 2 };
+}
+
+async function waitForApp(page: Page, origin: string) {
+  await expect
+    .poll(async () => (await fetch(origin).catch(() => null))?.ok)
+    .toBe(true);
+  await page.goto(`${origin}/?test=1`);
+  await page.waitForFunction(
+    () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
+  );
+}
 
 test("frames can be created, named, moved, resized and removed", async ({
   page,
@@ -383,6 +417,114 @@ test("frame name stays usable when a card covers it", async ({ page }) => {
     expect(end.cards).toHaveLength(3);
     expect(end.links).toHaveLength(1);
     expect(end.boards[0]!.frames).toEqual([]);
+  } finally {
+    server.kill();
+  }
+});
+
+test("frame name stays clickable under the selection bar and thread label bar", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await waitForApp(page, origin);
+    const [a, b, left, right] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [await t.addCard("A"), await t.addCard("B")];
+      ids.push(await t.addCard("左"), await t.addCard("右"));
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 100, 120);
+      await t.placeCardOnBoard(ids[1]!, 400, 120);
+      return ids as string[];
+    });
+    const node = (id: string) =>
+      `[data-testid="board-node"][data-card-id="${id}"]`;
+    await expect(page.locator(node(a!))).toBeVisible();
+    await page
+      .getByTestId("board-canvas")
+      .click({ position: { x: 24, y: 24 } });
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await page.locator(`${node(b!)} .board-node__paper`).click();
+    await page.getByTestId("frame-create").click();
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("第一の現場で見つかった関係者と証拠の長い名前です");
+    await page.keyboard.press("Enter");
+    const label = page.getByTestId("frame-label");
+    await expect(label).toHaveText(
+      "第一の現場で見つかった関係者と証拠の長い名前です",
+    );
+
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await expect(page.getByTestId("board-focus")).toBeVisible();
+    const labelBox = await box(page, '[data-testid="frame-label"]');
+    const barBox = await box(page, '[data-testid="board-focus"]');
+    expect(overlaps(labelBox, barBox)).toBe(true);
+    const barHit = overlapMiddle(labelBox, barBox);
+    const underBar = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return {
+        label: !!el?.closest('[data-testid="frame-label"]'),
+        bar: !!el?.closest(".board__focus-float"),
+      };
+    }, barHit);
+    expect(underBar).toEqual({ label: true, bar: false });
+    await page.mouse.click(barHit.x, barHit.y);
+    await expect(page.getByTestId("frame-handle-se")).toBeVisible();
+    await expect(page.getByTestId("board-focus")).toHaveCount(0);
+
+    const named = await board(page);
+    const frame = named.frames![0]!;
+    await page.evaluate(
+      async ({ leftId, rightId, y }) => {
+        const t = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        await t.placeCardOnBoard(leftId, 80, y);
+        await t.placeCardOnBoard(rightId, 360, y);
+        await t.connectCards(leftId, rightId);
+      },
+      { leftId: left!, rightId: right!, y: frame.y - 87 },
+    );
+    // 糸全体が名前の下でも、糸を選んでラベルバーを出せる。
+    await page.locator(".link--hit").last().dispatchEvent("pointerdown", {
+      button: 0,
+      bubbles: true,
+    });
+    const namedBox = await box(page, '[data-testid="frame-label"]');
+    const addBox = await box(page, '[data-testid="link-label-add"]');
+    expect(overlaps(namedBox, addBox)).toBe(true);
+    const addHit = overlapMiddle(namedBox, addBox);
+    const underAdd = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return {
+        label: !!el?.closest('[data-testid="frame-label"]'),
+        bar: !!el?.closest(".board__link-float"),
+      };
+    }, addHit);
+    expect(underAdd).toEqual({ label: true, bar: false });
+    await page.mouse.click(addHit.x, addHit.y);
+    await expect(page.getByTestId("frame-handle-se")).toBeVisible();
+
+    await label.dblclick();
+    await expect(field).toBeFocused();
+    await page.evaluate(() => {
+      (
+        globalThis as unknown as { __argboardTest: TestApi }
+      ).__argboardTest.enterReplay();
+    });
+    await expect(page.getByTestId("replay-bar")).toBeVisible();
+    await expect(page.getByTestId("frame-label")).toHaveCount(0);
+    await expect(page.getByTestId("frame-handle-se")).toHaveCount(0);
+    await expect(page.getByTestId("frame-name-field")).toHaveCount(0);
   } finally {
     server.kill();
   }
