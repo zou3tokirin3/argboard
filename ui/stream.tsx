@@ -30,6 +30,7 @@ import {
   revealStreamCardId,
   type StoryWhenFilter,
   search,
+  searchHitViaTitle,
   selectCardFromStream,
   selectedCardId,
   selectedCardIds,
@@ -335,8 +336,19 @@ type StreamCardRowProps = {
   replaying: boolean;
   isContemplate: boolean;
   allCards: readonly Card[];
+  /** Source title that explains a search hit while the source itself is not listed. */
+  viaHitTitle?: string | null;
   onToggleBranch?: () => void;
 };
+
+function StreamViaHit({ title }: { title?: string | null }) {
+  if (!title) return null;
+  return (
+    <span class="stream-card__via-hit" data-testid="stream-card-via-hit">
+      ↳ {title}
+    </span>
+  );
+}
 
 function StreamCardRow(props: StreamCardRowProps) {
   const {
@@ -349,6 +361,7 @@ function StreamCardRow(props: StreamCardRowProps) {
     replaying,
     isContemplate,
     allCards,
+    viaHitTitle,
     onToggleBranch,
   } = props;
   const selected =
@@ -515,6 +528,7 @@ function StreamCardRow(props: StreamCardRowProps) {
             <span class="stream-card__body-row">
               <span class="stream-card__text">
                 <StreamCardTitle card={card} editable />
+                <StreamViaHit title={viaHitTitle} />
                 {card.body ? <small>{card.body}</small> : null}
                 {card.tags?.length ? (
                   <span class="tags">
@@ -590,6 +604,7 @@ function StreamCardRow(props: StreamCardRowProps) {
             <span class="stream-card__body-row">
               <span class="stream-card__text">
                 <StreamCardTitle card={card} editable={false} />
+                <StreamViaHit title={viaHitTitle} />
                 {card.body ? <small>{card.body}</small> : null}
                 {card.tags?.length ? (
                   <span class="tags">
@@ -762,6 +777,7 @@ type StreamTreeBranchProps = {
   replaying: boolean;
   isContemplate: boolean;
   allCards: readonly Card[];
+  viaHitTitle?: string | null;
 };
 
 function StreamTreeBranch(props: StreamTreeBranchProps) {
@@ -776,6 +792,7 @@ function StreamTreeBranch(props: StreamTreeBranchProps) {
     replaying,
     isContemplate,
     allCards,
+    viaHitTitle,
   } = props;
   const childCount = childCountByParent.get(card.id) ?? 0;
   const branchCollapsed = collapsed.has(card.id);
@@ -795,6 +812,7 @@ function StreamTreeBranch(props: StreamTreeBranchProps) {
         replaying={replaying}
         isContemplate={isContemplate}
         allCards={allCards}
+        viaHitTitle={viaHitTitle}
         onToggleBranch={() => toggleStreamBranchCollapsed(card.id)}
       />
       {children.length > 0 ? (
@@ -1163,6 +1181,7 @@ export function Stream() {
                   replaying={replaying}
                   isContemplate={isContemplate}
                   allCards={cards}
+                  viaHitTitle={searchHitViaTitle(card)}
                 />
               ))}
             </>

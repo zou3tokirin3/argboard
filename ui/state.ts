@@ -601,8 +601,21 @@ type AttributeFilter = {
   storyWhen: StoryWhenFilter;
 };
 
+const viewCardById = computed<ReadonlyMap<string, Card>>(
+  () =>
+    new Map((viewProject.value?.cards ?? []).map((card) => [card.id, card])),
+);
+
+function matchesQuery(value: string | undefined, query: string): boolean {
+  return Boolean(value?.toLocaleLowerCase("ja").includes(query));
+}
+
 /** Filters on the card itself. Placement is separate: the board only has placed cards. */
-function matchesAttributeFilter(card: Card, filter: AttributeFilter): boolean {
+function matchesAttributeFilter(
+  card: Card,
+  filter: AttributeFilter,
+  byId: ReadonlyMap<string, Card>,
+): boolean {
   if (filter.findingOnly && card.role === "thought") return false;
   if (filter.thoughtOnly && card.role !== "thought") return false;
   if (filter.openOutcomeOnly && card.outcome !== "open") return false;
@@ -610,6 +623,8 @@ function matchesAttributeFilter(card: Card, filter: AttributeFilter): boolean {
   if (filter.storyWhen === "with" && !hasWhen) return false;
   if (filter.storyWhen === "without" && hasWhen) return false;
   if (!filter.query) return true;
+  // Only the source's current title, one hop up: deeper hops flood the log.
+  const viaTitle = card.foundVia ? byId.get(card.foundVia)?.title : undefined;
   return [
     card.title,
     card.body,
@@ -617,9 +632,8 @@ function matchesAttributeFilter(card: Card, filter: AttributeFilter): boolean {
     card.storyWhen,
     card.storyUntil,
     ...(card.tags ?? []),
-  ]
-    .filter(Boolean)
-    .some((value) => value!.toLocaleLowerCase("ja").includes(filter.query));
+    viaTitle,
+  ].some((value) => matchesQuery(value, filter.query));
 }
 
 const logFilter = computed<AttributeFilter>(() => ({
@@ -634,13 +648,22 @@ export const filteredCards = computed(() => {
   const current = viewProject.value;
   if (!current) return [];
   const filter = logFilter.value;
+  const byId = viewCardById.value;
   const boardCardIds = new Set(current.boards[0]?.cardIds ?? []);
   return current.cards.filter((card) => {
     if (unplacedOnly.value && boardCardIds.has(card.id)) return false;
     if (placedOnly.value && !boardCardIds.has(card.id)) return false;
-    return matchesAttributeFilter(card, filter);
+    return matchesAttributeFilter(card, filter, byId);
   });
 });
+
+/** The source title, when the search matches it. */
+export function searchHitViaTitle(card: Card): string | null {
+  const query = logFilter.value.query;
+  if (!query || !card.foundVia) return null;
+  const title = viewCardById.value.get(card.foundVia)?.title;
+  return matchesQuery(title, query) ? title! : null;
+}
 
 /** The log filter as the board sees it. */
 const boardFilter = computed<AttributeFilter>(() => {
@@ -694,6 +717,7 @@ export const boardLitIds = computed<ReadonlySet<string> | null>(() => {
   // A selected thread must not vanish because its ends miss the filter.
   const link = current.links.find((item) => item.id === selectedLinkId.value);
   if (link) keep.add(link.from).add(link.to);
+  const byId = viewCardById.value;
   return new Set(
     current.cards
       .filter(
@@ -701,7 +725,7 @@ export const boardLitIds = computed<ReadonlySet<string> | null>(() => {
           (!focused || focused.has(card.id)) &&
           (keep.has(card.id) ||
             fresh?.has(card.id) ||
-            matchesAttributeFilter(card, filter)),
+            matchesAttributeFilter(card, filter, byId)),
       )
       .map((card) => card.id),
   );
