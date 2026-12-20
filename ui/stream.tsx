@@ -9,6 +9,7 @@ import { MediaThumb } from "./media-thumb.tsx";
 import { normalizePanelPhase } from "./panel-phase.ts";
 import { buildFoundViaForest, flattenFoundViaForest } from "./project.ts";
 import {
+  boardFilterSync,
   clearCardFoundVia,
   clearFocusView,
   collapsedStreamBranches,
@@ -852,6 +853,7 @@ export function Stream() {
   const role = roleFilterOf(findingOnly.value, thoughtOnly.value);
   const when = storyWhenFilter.value;
   const outcomeOn = openOutcomeOnly.value;
+  const toBoard = boardFilterSync.value;
 
   useEffect(() => {
     if (!revealId) return;
@@ -1079,6 +1081,48 @@ export function Stream() {
                 <span class="stream__filter-btn-label">
                   {storyWhenFilterLabel(when)}
                 </span>
+              </button>
+            </IconTip>
+          </div>
+          <div class="stream__filter-group">
+            <IconTip align="start" label={t("stream.toBoard.tip")}>
+              <button
+                type="button"
+                class={`stream__filter-btn${toBoard ? " is-active" : ""}`}
+                data-testid="stream-filter-to-board"
+                aria-pressed={toBoard}
+                aria-label={t("stream.toBoard.label")}
+                onClick={() => {
+                  boardFilterSync.value = !boardFilterSync.value;
+                }}
+              >
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                  <rect
+                    x="1.5"
+                    y="2.5"
+                    width="13"
+                    height="11"
+                    rx="1.5"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.3"
+                  />
+                  <rect
+                    x="4"
+                    y="5"
+                    width="3.5"
+                    height="3"
+                    fill="currentColor"
+                  />
+                  <rect
+                    x="9"
+                    y="8"
+                    width="3"
+                    height="3"
+                    fill="currentColor"
+                    opacity="0.35"
+                  />
+                </svg>
               </button>
             </IconTip>
           </div>
