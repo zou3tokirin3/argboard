@@ -922,12 +922,35 @@ function App() {
     function onKeyDown(event: KeyboardEvent) {
       if (moveChromeTab(event)) return;
       if (event.key !== "Delete" && event.key !== "Backspace") return;
-      const target = event.target as HTMLElement | null;
+      const target = event.target;
+      const input =
+        target instanceof HTMLElement ? target.closest("input") : null;
+      const textEntry =
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          Boolean(target.closest("textarea, [contenteditable='true']")) ||
+          (input instanceof HTMLInputElement &&
+            ![
+              "button",
+              "checkbox",
+              "color",
+              "file",
+              "hidden",
+              "image",
+              "radio",
+              "range",
+              "reset",
+              "submit",
+            ].includes(input.type)));
+      // Safari は、文章を打つ欄以外の Backspace で前のページへ戻る。
+      if (event.key === "Backspace" && !textEntry) event.preventDefault();
       if (
-        target &&
+        target instanceof HTMLElement &&
         (target.tagName === "INPUT" ||
           target.tagName === "TEXTAREA" ||
-          target.isContentEditable)
+          target.tagName === "SELECT" ||
+          target.isContentEditable ||
+          target.closest("input, textarea, select, [contenteditable='true']"))
       ) {
         return;
       }

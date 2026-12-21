@@ -4,6 +4,7 @@ import { t } from "../src/i18n/index.ts";
 import {
   type Corner,
   editingFrameId,
+  FrameDeleteBar,
   FrameHandles,
   FrameLabels,
   FrameLayer,
@@ -266,7 +267,9 @@ function shiftClearOfFrameLabels(
     bottom: rect.bottom - current.y,
   };
   const labels = [
-    ...canvas.querySelectorAll(".frame-label, .frame-color-pick"),
+    ...canvas.querySelectorAll(
+      ".frame-label, .frame-color-pick, .board__frame-delete",
+    ),
   ].map((node) => node.getBoundingClientRect());
   if (labels.every((label) => !overlapsRect(base, label))) return NO_SHIFT;
   const candidates = labels.flatMap((label) => [
@@ -1673,7 +1676,10 @@ export function BoardView() {
           if (!target.closest(".board__link-float")) {
             labelEditor.value = null;
           }
-          if (!target.closest(".board__frame-field")) {
+          if (
+            !target.closest(".board__frame-field") &&
+            !target.closest(".board__frame-delete")
+          ) {
             editingFrameId.value = null;
           }
         }}
@@ -1715,6 +1721,7 @@ export function BoardView() {
             }}
           />
         ) : null}
+        <FrameDeleteBar frames={frames} />
         <LinkLabelFloat
           links={visibleLinks}
           geometries={geometries}

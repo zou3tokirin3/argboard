@@ -16,6 +16,7 @@ import {
 } from "./frame-color.ts";
 import { isCommitEnter } from "./link-label-draft.ts";
 import {
+  deleteFrame,
   registerPendingEditFlusher,
   selectedFrameId,
   updateFrame,
@@ -46,6 +47,21 @@ function pickSize(): { width: number; height: number } {
     typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   const swatch = coarse ? 44 : 22;
   return { width: swatch * 4 + 12, height: swatch };
+}
+const NARROW_BOARD_QUERY = "(max-width: 800px)";
+function useNarrowBoard(): boolean {
+  const [narrow, setNarrow] = useState(
+    () => globalThis.matchMedia?.(NARROW_BOARD_QUERY)?.matches ?? false,
+  );
+  useEffect(() => {
+    const mq = globalThis.matchMedia?.(NARROW_BOARD_QUERY);
+    if (!mq) return;
+    const onChange = () => setNarrow(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return narrow;
 }
 const CORNERS = [
   { left: true, top: true, name: "nw" },
@@ -106,7 +122,7 @@ export function FrameLabels({
     canvas: { width: number; height: number };
     labels: Record<string, Rect>;
   }>({ canvas: { width: 0, height: 0 }, labels: {} });
-  const stamp = `${viewport.x}:${viewport.y}:${zoom}:${selectedFrameId.value}:${frames
+  const stamp = `${viewport.x}:${viewport.y}:${zoom}:${selectedFrameId.value}:${editingFrameId.value}:${frames
     .map(
       (frame) =>
         `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}:${frame.color ?? ""}`,
@@ -120,6 +136,16 @@ export function FrameLabels({
     for (const [id, el] of labelRefs.current) {
       const box = el.getBoundingClientRect();
       labels[id] = {
+        x: box.left - canvasRect.left,
+        y: box.top - canvasRect.top,
+        width: box.width,
+        height: box.height,
+      };
+    }
+    const field = canvas.querySelector(".board__frame-field");
+    if (field && editingFrameId.value) {
+      const box = field.getBoundingClientRect();
+      labels[editingFrameId.value] = {
         x: box.left - canvasRect.left,
         y: box.top - canvasRect.top,
         width: box.width,
@@ -147,7 +173,10 @@ export function FrameLabels({
         }
       : null);
   const pickAt =
-    selected && labelBox && layout.canvas.width > 0
+    selected &&
+    labelBox &&
+    layout.canvas.width > 0 &&
+    editingFrameId.value !== selected.id
       ? placeFrameColorPick({
           label: labelBox,
           pick,
@@ -221,6 +250,80 @@ export function FrameLabels({
         </g>
       ) : null}
     </g>
+  );
+}
+
+/** 枠を選んでいる間だけ、ボード下の中央に削除を出す。狭い画面では出さない。 */
+export function FrameDeleteBar({ frames }: { frames: readonly Frame[] }) {
+  const narrow = useNarrowBoard();
+  const frame = frames.find((item) => item.id === selectedFrameId.value);
+  if (narrow || !frame) return null;
+  return (
+    <div
+      class="board__frame-delete"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <FrameDeleteButton key={frame.id} frameId={frame.id} />
+    </div>
+  );
+}
+
+function FrameDeleteButton({ frameId }: { frameId: string }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <>
+        <div
+          class="frame-delete-confirm"
+          data-testid="frame-delete-confirm"
+          role="group"
+          aria-label={t("board.frame.delete.confirm")}
+        >
+          <span>{t("board.frame.delete.confirm")}</span>
+          <button
+            type="button"
+            class="frame-delete"
+            data-testid="frame-delete-yes"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              if (event.button !== 0) return;
+              editingFrameId.value = null;
+              void deleteFrame(frameId);
+            }}
+          >
+            {t("board.frame.delete.yes")}
+          </button>
+        </div>
+        <button
+          type="button"
+          class="frame-delete-cancel"
+          data-testid="frame-delete-no"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            if (event.button !== 0) return;
+            setAsking(false);
+          }}
+        >
+          {t("board.frame.delete.no")}
+        </button>
+      </>
+    );
+  }
+  return (
+    <button
+      type="button"
+      class="frame-delete"
+      data-testid="frame-delete"
+      aria-label={t("board.frame.delete")}
+      title={t("board.frame.delete")}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        if (event.button !== 0) return;
+        setAsking(true);
+      }}
+    >
+      {t("board.frame.delete")}
+    </button>
   );
 }
 
