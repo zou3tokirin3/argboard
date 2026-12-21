@@ -4151,5 +4151,39 @@
       flex: 1 1 120px;
     }
   }
+
+  /* 低い横向きでは縦積みだと下パネルが潰れるので、ボードと横に並べる */
+  @media (max-width: 800px) and (max-height: 500px) {
+    .contemplate-main,
+    .contemplate-main.is-chrono-open {
+      flex-direction: row;
+    }
+    .contemplate-main .board {
+      flex: 1 1 auto;
+      min-width: 0;
+      min-height: 0;
+    }
+    .contemplate-main > .inspector,
+    .contemplate-main > .right-panel-b,
+    .contemplate-main > .right-panel-c {
+      flex: 0 0 min(340px, 48%);
+      width: min(340px, 48%);
+      max-width: min(340px, 48%);
+      max-height: none;
+      height: auto;
+      align-self: stretch;
+      border-top: 0;
+      border-left: 1px solid var(--line-strong);
+    }
+    .contemplate-main > .right-panel-b.right-panel-b--closed {
+      flex-basis: 44px;
+      width: 44px;
+      max-width: 44px;
+    }
+    .lane-panel {
+      max-width: 36%;
+      max-height: none;
+    }
+  }
 }
 

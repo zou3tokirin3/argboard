@@ -80,6 +80,7 @@ async function withApp(
   page: Page,
   viewport: { width: number; height: number },
   run: () => Promise<void>,
+  options?: { keepTip?: boolean },
 ) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -91,20 +92,60 @@ async function withApp(
     await expect
       .poll(async () => (await fetch(origin).catch(() => null))?.ok)
       .toBe(true);
-    await page.addInitScript(() => {
-      localStorage.setItem("argboard.installTipDismissed", "1");
-    });
+    if (!options?.keepTip) {
+      await page.addInitScript(() => {
+        localStorage.setItem("argboard.installTipDismissed", "1");
+      });
+    }
     await page.setViewportSize(viewport);
     await page.goto(`${origin}/?test=1`);
     await page.waitForFunction(
       () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
     );
     await page.waitForSelector(".board");
-    await expect(page.getByTestId("install-tip")).toHaveCount(0);
+    if (options?.keepTip) {
+      await expect(page.getByTestId("install-tip")).toBeVisible();
+    } else {
+      await expect(page.getByTestId("install-tip")).toHaveCount(0);
+    }
     await run();
   } finally {
     server.kill();
   }
+}
+
+async function visiblePanel(page: Page) {
+  return page.evaluate(() => {
+    const box = (selector: string) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      const visibleTop = Math.max(rect.top, 0);
+      const visibleBottom = Math.min(rect.bottom, window.innerHeight);
+      const visibleLeft = Math.max(rect.left, 0);
+      const visibleRight = Math.min(rect.right, window.innerWidth);
+      return {
+        top: rect.top,
+        bottom: rect.bottom,
+        left: rect.left,
+        right: rect.right,
+        height: rect.height,
+        width: rect.width,
+        visibleHeight: Math.max(0, visibleBottom - visibleTop),
+        visibleWidth: Math.max(0, visibleRight - visibleLeft),
+      };
+    };
+    return {
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      board: box(".board"),
+      rightPanel: box(".right-panel-b"),
+      toggle: box(".right-panel-b__toggle"),
+      capture: box(".right-panel-b .capture-block, .capture-block"),
+      captureInput: box('[data-testid="capture-input"]'),
+      inspector: box(".inspector"),
+      tip: box('[data-testid="install-tip"]'),
+    };
+  });
 }
 
 function expectBoardOnScreen(
@@ -182,16 +223,59 @@ for (const phone of phones) {
   });
 }
 
-test("740x360 landscape: board keeps at least 150px", async ({ page }) => {
-  await withApp(page, { width: 740, height: 360 }, async () => {
-    await setPanel(page, "closed");
-    const closed = await layout(page);
-    expectBoardOnScreen(closed.board, closed.viewport, 150);
-    expect(closed.capture!.right).toBeLessThanOrEqual(
-      closed.viewport.width + 1,
+const landscapes = [
+  { name: "740x360", width: 740, height: 360 },
+  { name: "667x375", width: 667, height: 375 },
+  { name: "800x400", width: 800, height: 400 },
+] as const;
+
+for (const screen of landscapes) {
+  test(`${screen.name} landscape with install tip: board and capture stay usable`, async ({
+    page,
+  }) => {
+    await withApp(
+      page,
+      screen,
+      async () => {
+        await setPanel(page, "closed");
+        const closed = await visiblePanel(page);
+        expect(closed.tip).not.toBeNull();
+        expect(closed.board).not.toBeNull();
+        expect(closed.board!.height).toBeGreaterThanOrEqual(80);
+        expect(closed.board!.bottom).toBeLessThanOrEqual(
+          closed.viewport.height + 1,
+        );
+        expect(closed.rightPanel!.visibleHeight).toBeGreaterThanOrEqual(120);
+        expect(closed.rightPanel!.bottom).toBeLessThanOrEqual(
+          closed.viewport.height + 1,
+        );
+        expect(closed.toggle!.visibleHeight).toBeGreaterThanOrEqual(36);
+        expect(closed.toggle!.bottom).toBeLessThanOrEqual(
+          closed.viewport.height + 1,
+        );
+        expect(closed.captureInput).not.toBeNull();
+        expect(closed.captureInput!.visibleHeight).toBeGreaterThanOrEqual(24);
+        expect(closed.captureInput!.bottom).toBeLessThanOrEqual(
+          closed.viewport.height + 1,
+        );
+        expect(closed.captureInput!.right).toBeLessThanOrEqual(
+          closed.viewport.width + 1,
+        );
+
+        await selectFirstCard(page);
+        const selected = await visiblePanel(page);
+        expect(selected.board!.height).toBeGreaterThanOrEqual(80);
+        expect(selected.inspector).not.toBeNull();
+        expect(selected.inspector!.visibleHeight).toBeGreaterThanOrEqual(80);
+        expect(selected.inspector!.bottom).toBeLessThanOrEqual(
+          selected.viewport.height + 1,
+        );
+        expect(selected.toggle!.visibleHeight).toBeGreaterThanOrEqual(36);
+      },
+      { keepTip: true },
     );
   });
-});
+}
 
 test("801px: right panel content stays inside the viewport", async ({
   page,
