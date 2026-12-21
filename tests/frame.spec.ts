@@ -108,6 +108,12 @@ async function waitForApp(page: Page, origin: string) {
   await waitForReady(page);
 }
 
+async function confirmFrameDelete(page: Page, tap = false) {
+  const yes = page.getByTestId("frame-delete-yes");
+  if (tap) await yes.tap();
+  else await yes.click();
+}
+
 test("frames can be created, named, moved, resized and removed", async ({
   page,
 }) => {
@@ -788,6 +794,9 @@ test("frame can be deleted from the name field, the delete button, and keys", as
     await expect(field).toHaveValue("消す");
     await expect(page.getByTestId("frame")).toHaveCount(1);
     await del.click();
+    await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
+    await expect(page.getByTestId("frame")).toHaveCount(1);
+    await confirmFrameDelete(page);
     await expect(page.getByTestId("frame")).toHaveCount(0);
     await expect(page.getByTestId("frame-delete")).toHaveCount(0);
     let now = await state(page);
@@ -912,6 +921,7 @@ async function assertDeleteClear(page: Page) {
     '[data-testid="frame-handle-se"]',
     '[data-testid="board-node"]',
     ".frame__face",
+    ".board__legend",
   ];
   for (const selector of others) {
     const loc = page.locator(selector);
@@ -1053,6 +1063,102 @@ test("delete stays on the board band for nested, large, and editing frames", asy
   }
 });
 
+test("delete bar asks before removing a frame and cancel keeps it", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await waitForApp(page, origin);
+    const ids = await seedPair(page, [
+      { x: 100, y: 80 },
+      { x: 400, y: 80 },
+    ]);
+    await makeNamedFrame(page, ids, "確認");
+    await page.getByTestId("frame-label").click();
+    const canvas = await box(page, '[data-testid="board-canvas"]');
+    await page.evaluate(
+      async ({ id, x, y }) => {
+        const t = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        await t.placeCardOnBoard(id, x, y);
+      },
+      {
+        id: ids[0]!,
+        x: canvas.width / 2 - 130,
+        y: canvas.height - 150,
+      },
+    );
+    await page.getByTestId("frame-label").click();
+    const delBox = await box(page, '[data-testid="frame-delete"]');
+    await page.mouse.click(delBox.x + delBox.width / 2, delBox.y + delBox.height / 2);
+    await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
+    await expect(page.getByText("この枠を消しますか？")).toBeVisible();
+    await expect(page.getByTestId("frame")).toHaveCount(1);
+    await page.getByTestId("frame-delete-no").click();
+    await expect(page.getByTestId("frame-delete-confirm")).toHaveCount(0);
+    await expect(page.getByTestId("frame")).toHaveCount(1);
+    await expect(page.getByTestId("frame-delete")).toBeVisible();
+
+    await page.getByTestId("frame-delete").click();
+    await confirmFrameDelete(page);
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+    const now = await state(page);
+    expect(now.cards).toHaveLength(2);
+
+    await makeNamedFrame(page, ids, "キー");
+    await page.getByTestId("frame-label").click();
+    await page.keyboard.press("Backspace");
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+    await expect(page.getByTestId("frame-delete-confirm")).toHaveCount(0);
+  } finally {
+    server.kill();
+  }
+});
+
+test("English delete bar stays clear of the legend", async ({ page }) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 801, height: 900 });
+    await expect
+      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
+      .toBe(true);
+    await page.goto(`${origin}/?test=1&lang=en`);
+    await waitForReady(page);
+    const ids = await seedPair(page, [
+      { x: 40, y: 80 },
+      { x: 180, y: 80 },
+    ]);
+    await makeNamedFrame(page, ids, "Legend");
+    await page.getByTestId("frame-label").click();
+    const delBox = await box(page, '[data-testid="frame-delete"]');
+    const legend = await box(page, ".board__legend");
+    expect(overlaps(delBox, legend)).toBe(false);
+    await page.getByTestId("frame-delete").click();
+    await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
+    const confirmBox = await box(page, '[data-testid="frame-delete-confirm"]');
+    const legendAfter = await box(page, ".board__legend");
+    expect(overlaps(confirmBox, legendAfter)).toBe(false);
+    const canvas = await box(page, '[data-testid="board-canvas"]');
+    expect(confirmBox.x).toBeGreaterThanOrEqual(canvas.x);
+    expect(confirmBox.x + confirmBox.width).toBeLessThanOrEqual(
+      canvas.x + canvas.width,
+    );
+  } finally {
+    server.kill();
+  }
+});
+
 test("delete is hidden at 800px and tappable on a wide touch screen", async ({
   browser,
 }) => {
@@ -1086,6 +1192,9 @@ test("delete is hidden at 800px and tappable on a wide touch screen", async ({
       await page.getByTestId("frame-label").click();
       await assertDeleteClear(page);
       await page.getByTestId("frame-delete").tap();
+      await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
+      await expect(page.getByTestId("frame")).toHaveCount(1);
+      await confirmFrameDelete(page, true);
       await expect(page.getByTestId("frame")).toHaveCount(0);
       const now = await state(page);
       expect(now.cards).toHaveLength(2);
@@ -1111,6 +1220,9 @@ test("webkit tap deletes a frame and Backspace on select or checkbox stays put",
         await page.getByTestId("frame-label").click();
         await assertDeleteClear(page);
         await page.getByTestId("frame-delete").tap();
+        await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
+        await expect(page.getByTestId("frame")).toHaveCount(1);
+        await confirmFrameDelete(page, true);
         await expect(page.getByTestId("frame")).toHaveCount(0);
       },
     );

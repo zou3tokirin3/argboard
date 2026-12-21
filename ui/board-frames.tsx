@@ -263,12 +263,50 @@ export function FrameDeleteBar({ frames }: { frames: readonly Frame[] }) {
       class="board__frame-delete"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      <FrameDeleteButton frameId={frame.id} />
+      <FrameDeleteButton key={frame.id} frameId={frame.id} />
     </div>
   );
 }
 
 function FrameDeleteButton({ frameId }: { frameId: string }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <div
+        class="frame-delete-confirm"
+        data-testid="frame-delete-confirm"
+        role="group"
+        aria-label={t("board.frame.delete.confirm")}
+      >
+        <span>{t("board.frame.delete.confirm")}</span>
+        <button
+          type="button"
+          class="frame-delete"
+          data-testid="frame-delete-yes"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            if (event.button !== 0) return;
+            editingFrameId.value = null;
+            void deleteFrame(frameId);
+          }}
+        >
+          {t("board.frame.delete.yes")}
+        </button>
+        <button
+          type="button"
+          class="frame-delete-cancel"
+          data-testid="frame-delete-no"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            if (event.button !== 0) return;
+            setAsking(false);
+          }}
+        >
+          {t("board.frame.delete.no")}
+        </button>
+      </div>
+    );
+  }
   return (
     <button
       type="button"
@@ -279,8 +317,7 @@ function FrameDeleteButton({ frameId }: { frameId: string }) {
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         if (event.button !== 0) return;
-        editingFrameId.value = null;
-        void deleteFrame(frameId);
+        setAsking(true);
       }}
     >
       {t("board.frame.delete")}

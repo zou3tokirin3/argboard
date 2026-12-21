@@ -268,7 +268,7 @@ function shiftClearOfFrameLabels(
   };
   const labels = [
     ...canvas.querySelectorAll(
-      ".frame-label, .frame-color-pick, .frame-delete",
+      ".frame-label, .frame-color-pick, .board__frame-delete",
     ),
   ].map((node) => node.getBoundingClientRect());
   if (labels.every((label) => !overlapsRect(base, label))) return NO_SHIFT;
@@ -1678,7 +1678,7 @@ export function BoardView() {
           }
           if (
             !target.closest(".board__frame-field") &&
-            !target.closest(".frame-delete")
+            !target.closest(".board__frame-delete")
           ) {
             editingFrameId.value = null;
           }
