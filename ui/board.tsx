@@ -4,6 +4,7 @@ import { t } from "../src/i18n/index.ts";
 import {
   type Corner,
   editingFrameId,
+  FrameDeleteBar,
   FrameHandles,
   FrameLabels,
   FrameLayer,
@@ -1720,6 +1721,7 @@ export function BoardView() {
             }}
           />
         ) : null}
+        <FrameDeleteBar frames={frames} />
         <LinkLabelFloat
           links={visibleLinks}
           geometries={geometries}

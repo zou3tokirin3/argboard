@@ -48,73 +48,6 @@ function pickSize(): { width: number; height: number } {
   const swatch = coarse ? 44 : 22;
   return { width: swatch * 4 + 12, height: swatch };
 }
-function deleteSize(): { width: number; height: number } {
-  const coarse =
-    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  return coarse ? { width: 80, height: 44 } : { width: 56, height: 28 };
-}
-function overlapsRect(a: Rect, b: Rect): boolean {
-  return (
-    a.x < b.x + b.width &&
-    a.x + a.width > b.x &&
-    a.y < b.y + b.height &&
-    a.y + a.height > b.y
-  );
-}
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(min, value), Math.max(min, max));
-}
-/** 削除は題名・色の丸・つまみ・カード・枠の内側と重ねず、ボードの中に収める。 */
-function placeFrameDelete(opts: {
-  anchor: Rect;
-  frame: Rect;
-  avoid: readonly Rect[];
-  size: { width: number; height: number };
-  canvas: { width: number; height: number };
-  clear: number;
-}): { x: number; y: number } | null {
-  const { anchor, frame, avoid, size, canvas, clear } = opts;
-  const pad = 4;
-  const gap = 4;
-  const maxX = canvas.width - size.width - pad;
-  const maxY = canvas.height - size.height - pad;
-  const clampX = (x: number) => clamp(x, pad, maxX);
-  const clampY = (y: number) => clamp(y, pad, maxY);
-  const candidates = [
-    { x: anchor.x + anchor.width + gap, y: anchor.y },
-    {
-      x: frame.x + frame.width - size.width,
-      y: frame.y - clear - size.height,
-    },
-    { x: frame.x + frame.width + clear, y: frame.y },
-    { x: anchor.x, y: anchor.y - gap - size.height },
-    { x: frame.x - clear - size.width, y: frame.y },
-    { x: frame.x, y: frame.y + frame.height + clear },
-    {
-      x: frame.x + frame.width - size.width,
-      y: frame.y + frame.height + clear,
-    },
-    { x: anchor.x - gap - size.width, y: anchor.y },
-  ];
-  const blocked = [anchor, frame, ...avoid];
-  for (const raw of candidates) {
-    const placed = {
-      x: clampX(raw.x),
-      y: clampY(raw.y),
-      width: size.width,
-      height: size.height,
-    };
-    const inside =
-      placed.x >= pad - 0.5 &&
-      placed.y >= pad - 0.5 &&
-      placed.x + size.width <= canvas.width - pad + 0.5 &&
-      placed.y + size.height <= canvas.height - pad + 0.5;
-    if (inside && blocked.every((rect) => !overlapsRect(placed, rect))) {
-      return { x: placed.x, y: placed.y };
-    }
-  }
-  return null;
-}
 const NARROW_BOARD_QUERY = "(max-width: 800px)";
 function useNarrowBoard(): boolean {
   const [narrow, setNarrow] = useState(
@@ -136,23 +69,6 @@ const CORNERS = [
   { left: true, top: false, name: "sw" },
   { left: false, top: false, name: "se" },
 ];
-function handleRects(
-  frame: Frame,
-  zoom: number,
-  viewport: { x: number; y: number },
-  hit: number,
-): Rect[] {
-  return CORNERS.map((corner) => {
-    const cx = viewport.x + (frame.x + (corner.left ? 0 : frame.w)) * zoom;
-    const cy = viewport.y + (frame.y + (corner.top ? 0 : frame.h)) * zoom;
-    return {
-      x: cx - hit / 2,
-      y: cy - hit / 2,
-      width: hit,
-      height: hit,
-    };
-  });
-}
 
 /** 大きい枠を先に描く。小さい枠と、その名前が隠れないようにする。 */
 function orderFrames(frames: readonly Frame[]): Frame[] {
@@ -201,22 +117,15 @@ export function FrameLabels({
   onLabelPointerDown: (event: PointerEvent, frameId: string) => void;
 }) {
   const ordered = orderFrames(frames);
-  const narrow = useNarrowBoard();
   const labelRefs = useRef(new Map<string, HTMLDivElement>());
   const [layout, setLayout] = useState<{
     canvas: { width: number; height: number };
     labels: Record<string, Rect>;
-    cards: Rect[];
-  }>({ canvas: { width: 0, height: 0 }, labels: {}, cards: [] });
-  const cardStamp = Object.entries(
-    viewProject.value?.boards[0]?.positions ?? {},
-  )
-    .map(([id, pos]) => `${id}:${pos.x}:${pos.y}`)
-    .join(",");
-  const stamp = `${viewport.x}:${viewport.y}:${zoom}:${selectedFrameId.value}:${editingFrameId.value}:${cardStamp}:${frames
+  }>({ canvas: { width: 0, height: 0 }, labels: {} });
+  const stamp = `${viewport.x}:${viewport.y}:${zoom}:${selectedFrameId.value}:${editingFrameId.value}:${frames
     .map(
       (frame) =>
-        `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}:${frame.h}:${frame.color ?? ""}`,
+        `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}:${frame.color ?? ""}`,
     )
     .join(",")}`;
   useLayoutEffect(() => {
@@ -243,21 +152,9 @@ export function FrameLabels({
         height: box.height,
       };
     }
-    const cards = [
-      ...canvas.querySelectorAll('[data-testid="board-node"]'),
-    ].map((el) => {
-      const box = el.getBoundingClientRect();
-      return {
-        x: box.left - canvasRect.left,
-        y: box.top - canvasRect.top,
-        width: box.width,
-        height: box.height,
-      };
-    });
     const next = {
       canvas: { width: canvas.clientWidth, height: canvas.clientHeight },
       labels,
-      cards,
     };
     setLayout((prev) =>
       JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
@@ -284,58 +181,6 @@ export function FrameLabels({
           label: labelBox,
           pick,
           canvas: layout.canvas,
-        })
-      : null;
-  const deleteBtn = deleteSize();
-  const coarse =
-    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  const frameBox = selected
-    ? {
-        x: viewport.x + selected.x * zoom,
-        y: viewport.y + selected.y * zoom,
-        width: selected.w * zoom,
-        height: selected.h * zoom,
-      }
-    : null;
-  const otherLabels = selected
-    ? Object.entries(layout.labels)
-        .filter(([id]) => id !== selected.id)
-        .map(([, rect]) => rect)
-    : [];
-  const otherFrames = selected
-    ? frames
-        .filter((frame) => frame.id !== selected.id)
-        .map((frame) => ({
-          x: viewport.x + frame.x * zoom,
-          y: viewport.y + frame.y * zoom,
-          width: frame.w * zoom,
-          height: frame.h * zoom,
-        }))
-    : [];
-  const deleteAt =
-    !narrow && selected && labelBox && frameBox && layout.canvas.width > 0
-      ? placeFrameDelete({
-          anchor: labelBox,
-          frame: frameBox,
-          avoid: [
-            ...layout.cards,
-            ...otherLabels,
-            ...otherFrames,
-            ...handleRects(selected, zoom, viewport, coarse ? 44 : HANDLE.hit),
-            ...(pickAt
-              ? [
-                  {
-                    x: pickAt.x,
-                    y: pickAt.y,
-                    width: pick.width,
-                    height: pick.height,
-                  },
-                ]
-              : []),
-          ],
-          size: deleteBtn,
-          canvas: layout.canvas,
-          clear: (coarse ? 44 : HANDLE.hit) / 2 + 4,
         })
       : null;
   return (
@@ -374,22 +219,6 @@ export function FrameLabels({
           </g>
         ),
       )}
-      {selected && deleteAt ? (
-        <g
-          class={`frame frame--${frameColorOf(selected)}`}
-          transform={`translate(${selected.x} ${selected.y}) scale(${1 / zoom})`}
-        >
-          <foreignObject
-            class="frame__label-box"
-            x={deleteAt.x - viewport.x - selected.x * zoom}
-            y={deleteAt.y - viewport.y - selected.y * zoom}
-            width={deleteBtn.width}
-            height={deleteBtn.height}
-          >
-            <FrameDeleteButton frameId={selected.id} />
-          </foreignObject>
-        </g>
-      ) : null}
       {selected && pickAt && editingFrameId.value !== selected.id ? (
         <g
           class={`frame frame--${frameColorOf(selected)}`}
@@ -424,11 +253,22 @@ export function FrameLabels({
   );
 }
 
+/** 枠を選んでいる間だけ、ボード下の中央に削除を出す。狭い画面では出さない。 */
+export function FrameDeleteBar({ frames }: { frames: readonly Frame[] }) {
+  const narrow = useNarrowBoard();
+  const frame = frames.find((item) => item.id === selectedFrameId.value);
+  if (narrow || !frame) return null;
+  return (
+    <div
+      class="board__frame-delete"
+      onPointerDown={(event) => event.stopPropagation()}
+    >
+      <FrameDeleteButton frameId={frame.id} />
+    </div>
+  );
+}
+
 function FrameDeleteButton({ frameId }: { frameId: string }) {
-  const remove = () => {
-    editingFrameId.value = null;
-    void deleteFrame(frameId);
-  };
   return (
     <button
       type="button"
@@ -436,12 +276,11 @@ function FrameDeleteButton({ frameId }: { frameId: string }) {
       data-testid="frame-delete"
       aria-label={t("board.frame.delete")}
       title={t("board.frame.delete")}
-      onPointerDown={(event) => {
-        event.stopPropagation();
-        remove();
-      }}
+      onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
-        if (event.detail === 0) remove();
+        if (event.button !== 0) return;
+        editingFrameId.value = null;
+        void deleteFrame(frameId);
       }}
     >
       {t("board.frame.delete")}

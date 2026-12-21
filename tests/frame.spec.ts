@@ -976,6 +976,83 @@ test("delete stays clear of the title, colors, handles and cards", async ({
   }
 });
 
+test("delete stays on the board band for nested, large, and editing frames", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await waitForApp(page, origin);
+    const ids = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [
+        await t.addCard("A"),
+        await t.addCard("B"),
+        await t.addCard("C"),
+        await t.addCard("D"),
+      ];
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 80, 80);
+      await t.placeCardOnBoard(ids[1]!, 520, 420);
+      await t.placeCardOnBoard(ids[2]!, 180, 180);
+      await t.placeCardOnBoard(ids[3]!, 340, 260);
+      return ids as string[];
+    });
+    await makeNamedFrame(page, [ids[0]!, ids[1]!], "外枠");
+    await expect(page.getByTestId("frame-delete")).toBeVisible();
+    await makeNamedFrame(page, [ids[2]!, ids[3]!], "内枠");
+    await expect(page.getByTestId("frame")).toHaveCount(2);
+    await page.getByTestId("frame-label").filter({ hasText: "内枠" }).click();
+    await expect(page.getByTestId("frame-delete")).toBeVisible();
+    const innerDel = await box(page, '[data-testid="frame-delete"]');
+    await page.getByTestId("frame-label").filter({ hasText: "外枠" }).click();
+    const outerDel = await box(page, '[data-testid="frame-delete"]');
+    expect(outerDel.x).toBeCloseTo(innerDel.x, 0);
+    expect(outerDel.y).toBeCloseTo(innerDel.y, 0);
+
+    await page.getByTestId("frame-delete").click({ button: "right" });
+    await expect(page.getByTestId("frame")).toHaveCount(2);
+    await page.getByTestId("frame-delete").click({ button: "middle" });
+    await expect(page.getByTestId("frame")).toHaveCount(2);
+    const delBox = await box(page, '[data-testid="frame-delete"]');
+    await page.mouse.move(delBox.x + 8, delBox.y + 8);
+    await page.mouse.down();
+    await page.mouse.move(delBox.x + 80, delBox.y - 40);
+    await page.mouse.up();
+    await expect(page.getByTestId("frame")).toHaveCount(2);
+
+    await page.getByTestId("frame-label").filter({ hasText: "外枠" }).click();
+    await page.getByTestId("frame-handle-se").hover();
+    const se = await box(page, '[data-testid="frame-handle-se"]');
+    await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(se.x + 280, se.y + 220, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId("frame-delete")).toBeVisible();
+    const largeTop = await page.evaluate(() => {
+      const del = document.querySelector('[data-testid="frame-delete"]');
+      const box = del?.getBoundingClientRect();
+      if (!box) return "";
+      const el = document.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return el?.getAttribute("data-testid") ?? "";
+    });
+    expect(largeTop).toBe("frame-delete");
+  } finally {
+    server.kill();
+  }
+});
+
 test("delete is hidden at 800px and tappable on a wide touch screen", async ({
   browser,
 }) => {
