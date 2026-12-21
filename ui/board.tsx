@@ -1858,6 +1858,8 @@ export function BoardView() {
             <FrameLabels
               frames={frames}
               zoom={viewport.zoom}
+              viewport={viewport}
+              canvasRef={canvasRef}
               onLabelPointerDown={onFrameLabelPointerDown}
             />
             <FrameHandles

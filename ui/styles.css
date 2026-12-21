@@ -2903,7 +2903,7 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  /* 枠の面は押せない。押せるのは名前と、選択中のつまみだけ。 */
+  /* 枠の面は押せない。押せるのは名前、選択中の色の丸、選択中のつまみ。 */
   .frame {
     --frame: var(--frame-sage);
   }
@@ -2929,14 +2929,6 @@
   }
   .frame__label-box {
     overflow: visible;
-    pointer-events: none;
-  }
-  .frame-label-row {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-    max-width: 100%;
     pointer-events: none;
   }
   .frame-label {
