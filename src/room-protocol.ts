@@ -4,6 +4,7 @@ import {
   type Op,
   type OrderedOp,
   type SyncOp,
+  sanitizeFrame,
 } from "../ui/sync.ts";
 import type { Card, Link } from "../ui/types.ts";
 
@@ -61,9 +62,22 @@ function validOp(v: unknown): Op {
   const value = v.v;
   if (v.k === "frame") {
     if (value === null) return { k: "frame", id: v.id, v: null };
-    if (isFrame(value) && value.id === v.id) {
-      const { x, y, w, h, title } = value;
-      return { k: "frame", id: v.id, v: { id: v.id, x, y, w, h, title } };
+    const cleaned = sanitizeFrame(value);
+    if (isFrame(cleaned) && cleaned.id === v.id) {
+      const { x, y, w, h, title, color } = cleaned;
+      return {
+        k: "frame",
+        id: v.id,
+        v: {
+          id: v.id,
+          x,
+          y,
+          w,
+          h,
+          title,
+          ...(color !== undefined && { color }),
+        },
+      };
     }
   }
   if (

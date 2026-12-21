@@ -1,7 +1,19 @@
 /** 枠の見た目と名前の欄。ドラッグの扱いは board.tsx が持つ。 */
 import { signal } from "@preact/signals";
-import { useCallback, useEffect, useRef } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
+import {
+  FRAME_COLORS,
+  type FrameColor,
+  frameColorOf,
+  placeFrameColorPick,
+} from "./frame-color.ts";
 import { isCommitEnter } from "./link-label-draft.ts";
 import {
   registerPendingEditFlusher,
@@ -12,6 +24,13 @@ import {
 import { FRAME_TITLE_MAX } from "./sync.ts";
 import type { Frame } from "./types.ts";
 
+const COLOR_LABEL = {
+  sage: "board.frame.color.sage",
+  sand: "board.frame.color.sand",
+  clay: "board.frame.color.clay",
+  moss: "board.frame.color.moss",
+} as const;
+
 /** 名前を書いている枠。保存も同期もしない。 */
 export const editingFrameId = signal<string | null>(null);
 
@@ -19,6 +38,15 @@ export type Corner = { left: boolean; top: boolean };
 /** 画面の上の寸法。拡大率で割って使う。 */
 const LABEL = { height: 22, gap: 12 };
 const HANDLE = { hit: 22, face: 9 };
+
+type Rect = { x: number; y: number; width: number; height: number };
+
+function pickSize(): { width: number; height: number } {
+  const coarse =
+    typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  const swatch = coarse ? 44 : 22;
+  return { width: swatch * 4 + 12, height: swatch };
+}
 const CORNERS = [
   { left: true, top: true, name: "nw" },
   { left: false, top: true, name: "ne" },
@@ -41,7 +69,7 @@ export function FrameLayer({ frames }: { frames: readonly Frame[] }) {
       {ordered.map((frame) => (
         <g
           key={frame.id}
-          class={`frame ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
+          class={`frame frame--${frameColorOf(frame)} ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
           data-testid="frame"
           data-frame-id={frame.id}
         >
@@ -62,26 +90,84 @@ export function FrameLayer({ frames }: { frames: readonly Frame[] }) {
 export function FrameLabels({
   frames,
   zoom,
+  viewport,
+  canvasRef,
   onLabelPointerDown,
 }: {
   frames: readonly Frame[];
   zoom: number;
+  viewport: { x: number; y: number; zoom: number };
+  canvasRef: { current: HTMLDivElement | null };
   onLabelPointerDown: (event: PointerEvent, frameId: string) => void;
 }) {
   const ordered = orderFrames(frames);
+  const labelRefs = useRef(new Map<string, HTMLDivElement>());
+  const [layout, setLayout] = useState<{
+    canvas: { width: number; height: number };
+    labels: Record<string, Rect>;
+  }>({ canvas: { width: 0, height: 0 }, labels: {} });
+  const stamp = `${viewport.x}:${viewport.y}:${zoom}:${selectedFrameId.value}:${frames
+    .map(
+      (frame) =>
+        `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}:${frame.color ?? ""}`,
+    )
+    .join(",")}`;
+  useLayoutEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const canvasRect = canvas.getBoundingClientRect();
+    const labels: Record<string, Rect> = {};
+    for (const [id, el] of labelRefs.current) {
+      const box = el.getBoundingClientRect();
+      labels[id] = {
+        x: box.left - canvasRect.left,
+        y: box.top - canvasRect.top,
+        width: box.width,
+        height: box.height,
+      };
+    }
+    const next = {
+      canvas: { width: canvas.clientWidth, height: canvas.clientHeight },
+      labels,
+    };
+    setLayout((prev) =>
+      JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
+    );
+  }, [canvasRef, stamp]);
+  const selected = frames.find((frame) => frame.id === selectedFrameId.value);
+  const pick = pickSize();
+  const labelBox =
+    (selected && layout.labels[selected.id]) ||
+    (selected
+      ? {
+          x: viewport.x + selected.x * zoom,
+          y: viewport.y + selected.y * zoom - (LABEL.height + LABEL.gap),
+          width: Math.max(selected.w * zoom, 24),
+          height: LABEL.height,
+        }
+      : null);
+  const pickAt =
+    selected && labelBox && layout.canvas.width > 0
+      ? placeFrameColorPick({
+          label: labelBox,
+          pick,
+          canvas: layout.canvas,
+        })
+      : null;
   return (
     <g class="frame-labels">
       {ordered.map((frame) =>
         editingFrameId.value === frame.id ? null : (
           <g
             key={frame.id}
+            class={`frame frame--${frameColorOf(frame)}`}
             transform={`translate(${frame.x} ${frame.y}) scale(${1 / zoom})`}
           >
             <foreignObject
               class="frame__label-box"
               x="0"
               y={-(LABEL.height + LABEL.gap)}
-              width={frame.w * zoom}
+              width={Math.max(frame.w * zoom, 24)}
               height={LABEL.height}
             >
               <div
@@ -89,6 +175,10 @@ export function FrameLabels({
                 data-testid="frame-label"
                 data-frame-id={frame.id}
                 title={frame.title || undefined}
+                ref={(el) => {
+                  if (el) labelRefs.current.set(frame.id, el);
+                  else labelRefs.current.delete(frame.id);
+                }}
                 onPointerDown={(event) => onLabelPointerDown(event, frame.id)}
                 onDblClick={() => {
                   editingFrameId.value = frame.id;
@@ -100,7 +190,71 @@ export function FrameLabels({
           </g>
         ),
       )}
+      {selected && pickAt && editingFrameId.value !== selected.id ? (
+        <g
+          class={`frame frame--${frameColorOf(selected)}`}
+          transform={`translate(${selected.x} ${selected.y}) scale(${1 / zoom})`}
+        >
+          <foreignObject
+            class="frame__label-box"
+            x={pickAt.x - viewport.x - selected.x * zoom}
+            y={pickAt.y - viewport.y - selected.y * zoom}
+            width={pick.width}
+            height={pick.height}
+          >
+            <div
+              class="frame-color-pick"
+              data-testid="frame-color-pick"
+              role="group"
+              aria-label={t("board.frame.color.label")}
+            >
+              {FRAME_COLORS.map((color) => (
+                <FrameColorSwatch
+                  key={color}
+                  frameId={selected.id}
+                  color={color}
+                  current={frameColorOf(selected)}
+                />
+              ))}
+            </div>
+          </foreignObject>
+        </g>
+      ) : null}
     </g>
+  );
+}
+
+function FrameColorSwatch({
+  frameId,
+  color,
+  current,
+}: {
+  frameId: string;
+  color: FrameColor;
+  current: FrameColor;
+}) {
+  const armed = useRef(false);
+  return (
+    <button
+      type="button"
+      class={`frame-color-pick__swatch frame-color-pick__swatch--${color}${
+        current === color ? " is-current" : ""
+      }`}
+      data-testid={`frame-color-${color}`}
+      aria-label={t(COLOR_LABEL[color])}
+      title={t(COLOR_LABEL[color])}
+      aria-pressed={current === color}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        armed.current = true;
+      }}
+      onClick={(event) => {
+        const fromKeyboard = event.detail === 0;
+        if (!fromKeyboard && !armed.current) return;
+        armed.current = false;
+        void updateFrame(frameId, { color });
+      }}
+    />
   );
 }
 
@@ -121,7 +275,7 @@ export function FrameHandles({
       {CORNERS.map((corner) => (
         <g
           key={corner.name}
-          class={`frame-handle frame-handle--${corner.name}`}
+          class={`frame frame--${frameColorOf(frame)} frame-handle frame-handle--${corner.name}`}
           data-testid={`frame-handle-${corner.name}`}
           transform={`translate(${frame.x + (corner.left ? 0 : frame.w)} ${
             frame.y + (corner.top ? 0 : frame.h)

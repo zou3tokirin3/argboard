@@ -1,3 +1,4 @@
+import { isFrameColor } from "./frame-color.ts";
 import type { Card, Frame, Link, Project } from "./types.ts";
 
 export type Op =
@@ -31,6 +32,14 @@ export const isEntityId = (v: unknown): v is string =>
   v.length <= 100 &&
   !["__proto__", "constructor", "prototype"].includes(v);
 export const FRAME_TITLE_MAX = 200;
+/** Drop an unknown color and keep the frame. Older files stay readable. */
+export function sanitizeFrame(v: unknown): unknown {
+  if (!v || typeof v !== "object") return v;
+  const frame = { ...(v as Record<string, unknown>) };
+  if (frame.color !== undefined && !isFrameColor(frame.color))
+    delete frame.color;
+  return frame;
+}
 /** Shared by the server check and file import. */
 export function isFrame(v: unknown): v is Frame {
   if (!v || typeof v !== "object") return false;
@@ -41,8 +50,20 @@ export function isFrame(v: unknown): v is Frame {
     (f.w as number) > 0 &&
     (f.h as number) > 0 &&
     typeof f.title === "string" &&
-    f.title.length <= FRAME_TITLE_MAX
+    f.title.length <= FRAME_TITLE_MAX &&
+    (f.color === undefined || isFrameColor(f.color))
   );
+}
+/**
+ * Older screens may rewrite a frame without `color`. Keep the last known color
+ * so a rename or move on that screen does not wipe it.
+ */
+export function keepFrameColor(op: Op, previous: Op | undefined): Op {
+  if (op.k !== "frame" || op.v === null || op.v.color !== undefined) return op;
+  if (previous?.k === "frame" && previous.v && isFrameColor(previous.v.color)) {
+    return { k: "frame", id: op.id, v: { ...op.v, color: previous.v.color } };
+  }
+  return op;
 }
 export function stripForShare(p: Project) {
   return {

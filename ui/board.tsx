@@ -265,9 +265,9 @@ function shiftClearOfFrameLabels(
     top: rect.top - current.y,
     bottom: rect.bottom - current.y,
   };
-  const labels = [...canvas.querySelectorAll(".frame-label")].map((node) =>
-    node.getBoundingClientRect(),
-  );
+  const labels = [
+    ...canvas.querySelectorAll(".frame-label, .frame-color-pick"),
+  ].map((node) => node.getBoundingClientRect());
   if (labels.every((label) => !overlapsRect(base, label))) return NO_SHIFT;
   const candidates = labels.flatMap((label) => [
     label.top - LABEL_CLEAR - base.bottom,
@@ -1858,6 +1858,8 @@ export function BoardView() {
             <FrameLabels
               frames={frames}
               zoom={viewport.zoom}
+              viewport={viewport}
+              canvasRef={canvasRef}
               onLabelPointerDown={onFrameLabelPointerDown}
             />
             <FrameHandles

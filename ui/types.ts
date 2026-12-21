@@ -146,6 +146,8 @@ export type Frame = {
   h: number;
   /** May be empty. */
   title: string;
+  /** Omit = default color. Older files and older screens ignore this. */
+  color?: "sage" | "sand" | "clay" | "moss";
 };
 
 export type Board = {

@@ -1,4 +1,9 @@
-import type { Op, OrderedOp } from "../ui/sync.ts";
+import {
+  keepFrameColor,
+  type Op,
+  type OrderedOp,
+  type SyncOp,
+} from "../ui/sync.ts";
 import { parseMessage, sequenceOps } from "./room-protocol.ts";
 
 type Row = { seq: number; oid: string; body: string };
@@ -44,7 +49,28 @@ export class BoardRoom {
       const count = sql
         .exec<{ n: number }>("SELECT COUNT(*) AS n FROM ops")
         .one().n;
-      const ordered = sequenceOps(message.ops, count, (oid) => {
+      const lastFrame = (id: string, earlier: SyncOp[]): Op | undefined => {
+        for (let i = earlier.length - 1; i >= 0; i--) {
+          const op = earlier[i]!.op;
+          if (op.k === "frame" && op.id === id) return op;
+        }
+        for (const row of sql
+          .exec<Row>("SELECT * FROM ops ORDER BY seq DESC")
+          .toArray()) {
+          const op = JSON.parse(row.body) as Op;
+          if (op.k === "frame" && op.id === id) return op;
+        }
+        return undefined;
+      };
+      const prepared: SyncOp[] = [];
+      for (const item of message.ops) {
+        const id = item.op.k === "frame" ? item.op.id : "";
+        prepared.push({
+          oid: item.oid,
+          op: keepFrameColor(item.op, id ? lastFrame(id, prepared) : undefined),
+        });
+      }
+      const ordered = sequenceOps(prepared, count, (oid) => {
         const row = sql
           .exec<Row>("SELECT * FROM ops WHERE oid = ?", oid)
           .toArray()[0];

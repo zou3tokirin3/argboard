@@ -1,7 +1,7 @@
 import { t } from "../src/i18n/index.ts";
 import { dimsForCardId } from "./node-size.ts";
 import { hasStoryWhen } from "./story-when.ts";
-import { FRAME_TITLE_MAX, isFrame } from "./sync.ts";
+import { FRAME_TITLE_MAX, isFrame, sanitizeFrame } from "./sync.ts";
 import { normalizeTag } from "./tags.ts";
 import type {
   Board,
@@ -810,9 +810,10 @@ export function parseProjectJson(text: string): Project {
       if (board?.frames === undefined) return board;
       const seen = new Set<string>();
       // Keep the first of a repeated id: that is the one `diffOps` sends.
-      const frames = (Array.isArray(board.frames) ? board.frames : []).filter(
-        (f) => isFrame(f) && !seen.has(f.id) && !!seen.add(f.id),
-      );
+      const frames = (Array.isArray(board.frames) ? board.frames : [])
+        .map((f) => sanitizeFrame(f))
+        .filter((f): f is Frame => isFrame(f))
+        .filter((f) => !seen.has(f.id) && !!seen.add(f.id));
       return { ...board, frames };
     }),
   };
