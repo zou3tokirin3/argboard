@@ -335,16 +335,18 @@
     font-size: var(--text-sm);
   }
   .project-menu__action {
-    height: 34px;
+    min-height: 34px;
+    height: auto;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
-    padding: 0 var(--space-3);
+    padding: 6px var(--space-3);
     background: var(--bg);
     color: var(--ink);
     text-align: left;
     font-size: var(--text-sm);
     font-weight: 600;
     cursor: pointer;
+    white-space: normal;
   }
   .project-menu__action:hover {
     border-color: var(--accent);
