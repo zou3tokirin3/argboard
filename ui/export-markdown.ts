@@ -33,6 +33,21 @@ function escapeMarkdownValue(text: string): string {
     .replace(/([`*_{}[\]()#+\-!|])/g, "\\$1");
 }
 
+function markdownCodeSpan(text: string): string {
+  let ticks = 1;
+  while (text.includes("`".repeat(ticks))) ticks += 1;
+  const fence = "`".repeat(ticks);
+  const pad = text.startsWith("`") || text.endsWith("`") ? " " : "";
+  return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/** Keep the URL text unchanged. Safe http(s) values become autolinks. */
+function markdownUrl(url: string): string {
+  const value = oneLine(url.trim());
+  if (/^https?:\/\/[^\s<>]+$/i.test(value)) return `<${value}>`;
+  return markdownCodeSpan(value);
+}
+
 function cardRoleLabel(card: Card, translate: Translate): string {
   return card.role === "thought"
     ? translate("stream.role.thought")
@@ -277,7 +292,7 @@ function cardSection(
   }
   if (card.url?.trim()) {
     lines.push(
-      `- ${translate("export.markdown.url")}: ${escapeMarkdownValue(card.url.trim())}`,
+      `- ${translate("export.markdown.url")}: ${markdownUrl(card.url)}`,
     );
   }
   const viaTitle = card.foundVia ? byId.get(card.foundVia)?.title : undefined;

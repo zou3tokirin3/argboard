@@ -236,6 +236,46 @@ test("review cases keep later cards visible and preserve raw text", () => {
   assert.doesNotMatch(mermaid, /<b>|<script>|<img /);
 });
 
+test("URL lines keep the original address and stay safe when malformed", () => {
+  const project = createEmptyProject("URL確認", 1);
+  const original = "https://example.com/my-page?x=1&y=2#sec";
+  project.cards = [
+    {
+      id: "ok",
+      title: "普通のURL",
+      url: original,
+      foundAt: 1,
+    },
+    {
+      id: "weird",
+      title: "変なURL",
+      url: "https://example.com/<x>\nnext?a=1&b=2",
+      foundAt: 2,
+    },
+    {
+      id: "later",
+      title: "後のカード",
+      foundAt: 3,
+    },
+  ];
+  project.boards[0]!.cardIds = ["ok", "weird", "later"];
+  project.boards[0]!.positions = {
+    ok: { x: 10, y: 10 },
+    weird: { x: 260, y: 10 },
+    later: { x: 10, y: 180 },
+  };
+  const markdown = projectToMarkdown(project);
+  assert.match(
+    markdown,
+    /- URL: <https:\/\/example\.com\/my-page\?x=1&y=2#sec>/,
+  );
+  assert.equal(markdown.includes(original), true);
+  assert.doesNotMatch(markdown, /my\\-page|&amp;y=2|\\#sec/);
+  assert.match(markdown, /- URL: `https:\/\/example\.com\/<x> next\?a=1&b=2`/);
+  assert.match(markdown, /### 発見: 後のカード/);
+  assert.match(markdown, /画像は含みません。/);
+});
+
 test("English export uses English punctuation and labels", () => {
   const project = createEmptyProject("Case board", 1);
   project.cards = [
