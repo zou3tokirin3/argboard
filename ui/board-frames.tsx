@@ -63,6 +63,33 @@ function orderFrames(frames: readonly Frame[]): Frame[] {
   );
 }
 
+/** カードの上に重ねる題名の帯。文字の下地を隠さない。 */
+export function FrameBands({
+  frames,
+  zoom,
+}: {
+  frames: readonly Frame[];
+  zoom: number;
+}) {
+  return (
+    <g class="frame-bands">
+      {orderFrames(frames).map((frame) => {
+        const band = Math.min(frame.h, FRAME_BAND / zoom);
+        return (
+          <rect
+            key={frame.id}
+            class={`frame frame--${frameColorOf(frame)} frame__band`}
+            x={frame.x}
+            y={frame.y}
+            width={frame.w}
+            height={band}
+          />
+        );
+      })}
+    </g>
+  );
+}
+
 /** 枠の面は最奥のまま。名前はカードの上に置く。 */
 export function FrameLayer({
   frames,
@@ -112,7 +139,7 @@ export function FrameLayer({
   );
 }
 
-/** 題名の帯。カードより奥に置き、カードの選択とドラッグを奪わない。 */
+/** 題名の帯。カードより手前に描き、カードの上ではクリックをカードへ渡す。 */
 export function FrameLabels({
   frames,
   zoom,

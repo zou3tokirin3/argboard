@@ -5,6 +5,7 @@ import { boardContentBounds, fitViewportToRect } from "./board-fit.ts";
 import {
   type Corner,
   editingFrameId,
+  FrameBands,
   FrameHandles,
   FrameLabels,
   FrameLayer,
@@ -55,6 +56,7 @@ import {
   moveFrameLocal,
   openStoryChrono,
   panelPhase,
+  phoneInspectorVisible,
   placeCardOnBoard,
   project,
   replayIndex,
@@ -86,8 +88,8 @@ const MAX_ZOOM = 2.5;
 const DEFAULT_DIMS = NODE_DIMS.m;
 /** 「枠で囲む」の余白と、つまみで縮められる下限。 */
 const FRAME_PADDING = 24;
-/** 題名の帯（30px）より上にカードが来ないよう、上だけ広く取る。 */
-const FRAME_TOP_PADDING = 36;
+/** 最小倍率 0.4 でも題名の帯（30px）の下にカードが来る余白。 */
+const FRAME_TOP_PADDING = 76;
 const FRAME_MIN = { w: 120, h: 80 };
 /** これより小さい動きは、押しただけとみなす（画面の px）。 */
 const DRAG_SLOP = 3;
@@ -1008,6 +1010,7 @@ function FocusFloat(props: {
   barAnchorId: string;
   /** 2枚以上選んでいるときだけ渡す。 */
   onFrame?: () => void;
+  tapPending?: boolean;
 }) {
   const {
     style,
@@ -1017,6 +1020,7 @@ function FocusFloat(props: {
     hops,
     barAnchorId,
     onFrame,
+    tapPending,
   } = props;
   const shift = useShiftClearOfLabels(
     canvasRef,
@@ -1026,7 +1030,7 @@ function FocusFloat(props: {
   );
   return (
     <div
-      class="board__focus-float"
+      class={`board__focus-float${tapPending ? " is-tap-pending" : ""}`}
       data-testid="board-focus"
       title={
         cardFocusActive ? t("board.focus.active.tip") : t("board.focus.tip")
@@ -1284,9 +1288,30 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     };
   }
 
+  function cardUnderPointer(event: PointerEvent) {
+    const stack = document.elementsFromPoint(event.clientX, event.clientY);
+    for (const el of stack) {
+      const node = el.closest("[data-testid='board-node']");
+      if (!node) continue;
+      const cardId = (node as HTMLElement).dataset.cardId;
+      if (!cardId) continue;
+      return {
+        cardId,
+        adhesive: !!el.closest(".board-node__adhesive"),
+      };
+    }
+    return null;
+  }
+
   function onFrameLabelPointerDown(event: PointerEvent, frameId: string) {
     const current = project.value;
     if (event.button !== 0 || isReplaying.value || !current) return;
+    const card = cardUnderPointer(event);
+    if (card) {
+      if (card.adhesive) onAdhesivePointerDown(event, card.cardId);
+      else onPaperPointerDown(event, card.cardId);
+      return;
+    }
     if (isNarrowScreen()) {
       startFrameView(event, frameId);
       return;
@@ -1603,6 +1628,7 @@ export function BoardView() {
   const cardFocusActive = origin?.kind === "card";
   const board = primaryBoard(current);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const [barTapPending, setBarTapPending] = useState(false);
   const {
     rubber,
     marquee,
@@ -1656,11 +1682,69 @@ export function BoardView() {
   }, [revealId]);
 
   useEffect(() => {
+    if (!narrow) {
+      setBarTapPending(false);
+      return;
+    }
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest(".board-node") || target?.closest(".link")) {
+        setBarTapPending(true);
+      }
+    };
+    const onUp = () => {
+      window.setTimeout(() => setBarTapPending(false), 0);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  }, [narrow]);
+
+  useEffect(() => {
     return () => {
       panCancelRef.current?.();
       panCancelRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!narrow || !phoneInspectorVisible.value) return;
+    if (selectedCardIds.value.length === 0) return;
+    if (panelPhase.value !== "closed") return;
+    const canvas = canvasRef.current;
+    const inspector = document.querySelector("[data-testid='phone-inspector']");
+    if (!canvas || !inspector) return;
+    const canvasBox = canvas.getBoundingClientRect();
+    const inspectorBox = inspector.getBoundingClientRect();
+    if (inspectorBox.top >= canvasBox.bottom - 1) return;
+    let lowest = canvasBox.top;
+    let highest = canvasBox.bottom;
+    for (const id of selectedCardIds.value) {
+      const node = canvas.querySelector(
+        `[data-testid="board-node"][data-card-id="${id}"]`,
+      );
+      if (!node) continue;
+      const box = node.getBoundingClientRect();
+      lowest = Math.max(lowest, box.bottom);
+      highest = Math.min(highest, box.top);
+    }
+    const limit = inspectorBox.top - 8;
+    if (lowest <= limit) return;
+    const pan = Math.min(lowest - limit, Math.max(0, highest - canvasBox.top));
+    if (pan <= 0) return;
+    const vp = defaultViewport(primaryBoard(viewProject.value)?.viewport);
+    setBoardViewportLocal({ ...vp, y: vp.y - pan });
+  }, [
+    narrow,
+    selectedCardIds.value.join(","),
+    panelPhase.value,
+    phoneInspectorVisible.value,
+  ]);
 
   if (!live || !current || !board) return null;
 
@@ -1788,6 +1872,7 @@ export function BoardView() {
                 ? () => frameCards(framable)
                 : undefined
             }
+            tapPending={narrow && barTapPending}
           />
         ) : null}
         {editingFrame ? (
@@ -1878,16 +1963,6 @@ export function BoardView() {
                 />
               ))}
             </g>
-            {hidePhoneChrome ? null : (
-              <FrameLabels
-                frames={frames}
-                zoom={viewport.zoom}
-                viewport={viewport}
-                canvasRef={canvasRef}
-                onLabelPointerDown={onFrameLabelPointerDown}
-                showPick={false}
-              />
-            )}
             <g class="nodes">
               {board.cardIds.map((cardId) => {
                 const card = cardMap.get(cardId);
@@ -1955,13 +2030,13 @@ export function BoardView() {
             <g
               transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
             >
+              <FrameBands frames={frames} zoom={viewport.zoom} />
               <FrameLabels
                 frames={frames}
                 zoom={viewport.zoom}
                 viewport={viewport}
                 canvasRef={canvasRef}
                 onLabelPointerDown={onFrameLabelPointerDown}
-                showLabels={false}
               />
               {narrow ? null : (
                 <FrameHandles

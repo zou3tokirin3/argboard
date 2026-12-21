@@ -158,6 +158,8 @@ export const selectedCardIds = signal<string[]>([]);
 export const selectedLinkId = signal<string | null>(null);
 /** Session-only. Exclusive with card and link selection. */
 export const selectedFrameId = signal<string | null>(null);
+/** 狭い画面でカード編集欄が出ている。選択カードが欄に隠れないよう盤面をずらす。 */
+export const phoneInspectorVisible = signal(false);
 
 /** Replace card selection; primary = last id. Clears link selection. */
 export function setSelectedCards(ids: readonly string[]): void {

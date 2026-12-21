@@ -2696,7 +2696,7 @@
   }
   .board__focus-float {
     position: absolute;
-    z-index: 3;
+    z-index: 6;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -2716,6 +2716,9 @@
   .board__focus-float:hover {
     opacity: 1;
     background: var(--veil-92);
+  }
+  .board__focus-float.is-tap-pending {
+    pointer-events: none;
   }
   .board__focus-meta {
     margin-left: var(--space-1);
@@ -2883,7 +2886,7 @@
   /* 拡大率によらず、文字の大きさを一定にする（board__focus-float と同じ）。 */
   .board__link-float {
     position: absolute;
-    z-index: 3;
+    z-index: 6;
     height: 28px;
     padding: 0 var(--space-2);
     border: 1px solid var(--link);
@@ -4240,7 +4243,7 @@
       width: 100%;
       max-width: 100%;
       max-height: min(52%, calc(100% - 120px));
-      overflow: hidden;
+      overflow: visible;
     }
     .right-panel-b {
       flex-direction: column;
@@ -4269,6 +4272,22 @@
     .right-panel-b .capture-tag-chips {
       display: none;
     }
+    .phone-inspector {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: auto;
+      bottom: 72px;
+      z-index: 30;
+      height: min(46vh, 320px);
+      max-height: min(46vh, 320px);
+    }
+    .phone-inspector .inspector {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      border-left: 0;
+    }
     .frame__face {
       pointer-events: auto;
     }
@@ -4287,6 +4306,11 @@
 
   /* 低い横向きでも P2 のまま、ボードの下に1行の記録欄を置く */
   @media (max-width: 800px) and (max-height: 500px) {
+    .phone-inspector {
+      bottom: 56px;
+      height: 140px;
+      max-height: 140px;
+    }
     .contemplate-main,
     .contemplate-main.is-chrono-open {
       flex-direction: column;
@@ -4305,7 +4329,7 @@
       max-height: min(52%, calc(100% - 120px));
       height: auto;
       align-self: stretch;
-      overflow: hidden;
+      overflow: visible;
       border-top: 1px solid var(--line-strong);
       border-left: 0;
     }

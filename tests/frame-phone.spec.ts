@@ -17,8 +17,19 @@ type TestApi = {
   setAppMode: (mode: "contemplate") => Promise<void>;
   setPanelPhase: (phase: "closed" | "rail") => Promise<void>;
   placeCardOnBoard: (id: string, x: number, y: number) => Promise<void>;
+  setBoardViewportLocal: (viewport: {
+    x: number;
+    y: number;
+    zoom: number;
+  }) => void;
   getState: () => {
-    cards: { id: string; role?: string; tags?: string[] }[];
+    cards: {
+      id: string;
+      title?: string;
+      role?: string;
+      tags?: string[];
+      body?: string;
+    }[];
     boards: {
       viewport?: { x: number; y: number; zoom: number };
       frames?: { id: string; x: number; y: number; w: number; h: number }[];
@@ -153,6 +164,28 @@ function apiState(page: Page) {
   );
 }
 
+async function hittable(page: Page, selector: string) {
+  await page.locator(selector).scrollIntoViewIfNeeded();
+  const box = await page.locator(selector).boundingBox();
+  expect(box).not.toBeNull();
+  const view = page.viewportSize();
+  expect(view).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(-1);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(view!.height + 1);
+  const hit = await page.evaluate(
+    ({ x, y, selector }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el?.closest(selector);
+    },
+    {
+      x: box!.x + box!.width / 2,
+      y: box!.y + Math.min(box!.height / 2, 20),
+      selector,
+    },
+  );
+  expect(hit).toBe(true);
+}
+
 test("PC keeps frame editing and uses the title band colors", async ({
   page,
 }) => {
@@ -234,6 +267,8 @@ for (const screen of [
         .first()
         .tap();
       await expect(page.getByTestId("phone-inspector")).toBeVisible();
+      await hittable(page, '[data-testid="inspector-title"]');
+      await hittable(page, '[data-testid="inspector-card-role-thought"]');
       await expect(page.getByTestId("capture-input")).toBeVisible();
 
       await page.getByTestId("side-open").tap();
@@ -278,9 +313,8 @@ for (const screen of [
       );
       expect(after?.role ?? "finding").toBe(before?.role ?? "finding");
       expect(after?.tags ?? []).toEqual(before?.tags ?? []);
-      await expect(
-        page.getByTestId("inspector-card-role-thought"),
-      ).toBeVisible();
+      await hittable(page, '[data-testid="inspector-title"]');
+      await hittable(page, '[data-testid="inspector-card-role-thought"]');
     });
   });
 
@@ -344,6 +378,12 @@ for (const screen of [
         .tap();
       await expect(page.getByTestId("frame-create")).toHaveCount(0);
       await expect(page.getByTestId("frame-name-field")).toHaveCount(0);
+      await expect(
+        page.locator(".contemplate-main.is-chrono-open"),
+      ).toHaveCount(0);
+      await expect(
+        page.locator('[data-testid="board-node"].is-selected'),
+      ).toHaveCount(2);
       expect((await apiState(page)).boards[0]!.frames).toHaveLength(2);
     });
   });
@@ -452,5 +492,134 @@ test("740x360: image staging keeps submit reachable", async ({ browser }) => {
     expect(hit).toBe(true);
     await page.getByTestId("capture-image-staging-cancel").tap();
     await expect(page.getByTestId("capture-input")).toBeVisible();
+  });
+});
+
+test("412x839: phone operations from main stay tappable", async ({
+  browser,
+}) => {
+  await withPhone(browser, { width: 412, height: 839 }, async (page) => {
+    await hittable(page, '[data-testid="project-menu-toggle"]');
+    await page.getByTestId("project-menu-toggle").tap();
+    await hittable(page, '[data-testid="export-btn"]');
+    await hittable(page, '[data-testid="export-markdown-btn"]');
+    await hittable(page, '[data-testid="import-btn"]');
+    await hittable(page, '[data-testid="project-rename-input"]');
+    await page.getByTestId("project-menu-toggle").tap();
+
+    await hittable(page, '[data-testid="side-open"]');
+    await page.getByTestId("side-open").tap();
+    await expect(page.getByTestId("side-close")).toBeVisible();
+    await hittable(page, '[data-testid="side-close"]');
+    await page.getByTestId("side-close").tap();
+
+    await hittable(page, '[data-testid="capture-input"]');
+    await page.getByTestId("capture-input").tap();
+    await page.getByTestId("capture-input").fill("指で書いた記録");
+    await page.getByTestId("capture-input").press("Enter");
+    await expect
+      .poll(async () =>
+        (await apiState(page)).cards.some(
+          (card) => card.title === "指で書いた記録",
+        ),
+      )
+      .toBe(true);
+
+    await page
+      .locator(
+        '[data-testid="board-node"][data-card-id="a"] .board-node__paper',
+      )
+      .tap();
+    await hittable(page, '[data-testid="inspector-title"]');
+    await page.getByTestId("inspector-title").tap();
+    await page.getByTestId("inspector-title").fill("改札の張り紙を直す");
+    await page.getByTestId("inspector-title").press("Enter");
+    await expect
+      .poll(
+        async () =>
+          (await apiState(page)).cards.find((card) => card.id === "a")?.title,
+      )
+      .toBe("改札の張り紙を直す");
+
+    await hittable(page, '[data-testid="inspector-card-role-thought"]');
+    await page.getByTestId("inspector-card-role-thought").tap();
+    await expect
+      .poll(
+        async () =>
+          (await apiState(page)).cards.find((card) => card.id === "a")?.role,
+      )
+      .toBe("thought");
+    await page.getByTestId("inspector-card-role-finding").tap();
+
+    await hittable(page, '[data-testid="inspector-tag-input"]');
+    await page.getByTestId("inspector-tag-input").tap();
+    await page.getByTestId("inspector-tag-input").fill("現場");
+    await page.getByTestId("inspector-tag-input").press("Enter");
+    await expect
+      .poll(
+        async () =>
+          (await apiState(page)).cards.find((card) => card.id === "a")?.tags,
+      )
+      .toContain("現場");
+
+    await page.getByTestId("inspector-body").scrollIntoViewIfNeeded();
+    await hittable(page, '[data-testid="inspector-body"]');
+    await page.getByTestId("inspector-story-when").scrollIntoViewIfNeeded();
+    await hittable(page, '[data-testid="inspector-story-when"]');
+    await page.getByTestId("inspector-card-size-l").scrollIntoViewIfNeeded();
+    await hittable(page, '[data-testid="inspector-card-size-l"]');
+    await page.getByTestId("inspector-dig-start").scrollIntoViewIfNeeded();
+    await hittable(page, '[data-testid="inspector-dig-start"]');
+    await page.getByTestId("card-delete").scrollIntoViewIfNeeded();
+    await hittable(page, '[data-testid="card-delete"]');
+
+    await page
+      .getByTestId("phone-inspector")
+      .locator(".right-panel-b__new-btn")
+      .tap();
+    await expect(page.getByTestId("phone-inspector")).toHaveCount(0);
+
+    await page
+      .locator(
+        '[data-testid="board-node"][data-card-id="a"] .board-node__paper',
+      )
+      .tap();
+    await page
+      .locator(
+        '[data-testid="board-node"][data-card-id="b"] .board-node__paper',
+      )
+      .tap();
+    await expect(
+      page.locator('[data-testid="board-node"].is-selected'),
+    ).toHaveCount(2);
+    await expect(page.locator(".contemplate-main.is-chrono-open")).toHaveCount(
+      0,
+    );
+    await hittable(page, '[data-testid="story-chrono-set"]');
+    await page.getByTestId("story-chrono-set").tap();
+    await expect(page.locator(".contemplate-main.is-chrono-open")).toHaveCount(
+      1,
+    );
+
+    await page.evaluate(() => {
+      (
+        globalThis as unknown as { __argboardTest: TestApi }
+      ).__argboardTest.setBoardViewportLocal({ x: 0, y: 0, zoom: 0.4 });
+    });
+    const label = page.getByTestId("frame-label").first();
+    await expect(label).toBeVisible();
+    const labelBox = await label.boundingBox();
+    expect(labelBox).not.toBeNull();
+    const labelHit = await page.evaluate(
+      ({ x, y }) => {
+        const el = document.elementFromPoint(x, y);
+        return !!el?.closest('[data-testid="frame-label"]');
+      },
+      {
+        x: labelBox!.x + Math.min(12, labelBox!.width / 2),
+        y: labelBox!.y + labelBox!.height / 2,
+      },
+    );
+    expect(labelHit).toBe(true);
   });
 });

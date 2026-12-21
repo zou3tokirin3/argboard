@@ -38,6 +38,11 @@ type TestApi = {
   placeCardOnBoard: (id: string, x: number, y: number) => Promise<void>;
   connectCards: (from: string, to: string) => Promise<string | null>;
   enterReplay: () => void;
+  setBoardViewportLocal: (viewport: {
+    x: number;
+    y: number;
+    zoom: number;
+  }) => void;
 };
 const state = (page: Page) =>
   page.evaluate(() =>
@@ -362,15 +367,7 @@ test("frame name stays usable when a card covers it", async ({ page }) => {
       x: Math.max(labelBox.x, coverBox.x) + 8,
       y: Math.max(labelBox.y, coverBox.y) + 8,
     };
-    const top = await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      return {
-        label: !!el?.closest('[data-testid="frame-label"]'),
-        card: !!el?.closest('[data-testid="board-node"]'),
-      };
-    }, overlap);
-    expect(top).toEqual({ label: false, card: true });
-    await page.locator(`${node(cover!)} .board-node__adhesive`).click();
+    await page.mouse.click(overlap.x, overlap.y);
     await expect(page.locator(`${node(cover!)}.is-selected`)).toHaveCount(1);
     await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
 
@@ -506,6 +503,12 @@ test("frame name stays clickable under the selection bar and thread label bar", 
       },
       { leftId: left!, rightId: right!, y: frame.y - 140 },
     );
+    await page.evaluate(() => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      const vp = t.getState().boards[0]!.viewport ?? { x: 0, y: 0, zoom: 1 };
+      t.setBoardViewportLocal({ ...vp, y: vp.y + 56 });
+    });
     // 糸全体が名前の下でも、糸を選んでラベルバーを出せる。
     await page.locator(".link--hit").last().dispatchEvent("pointerdown", {
       button: 0,
@@ -741,6 +744,74 @@ test("selection bar clears two nearby frame names", async ({ page }) => {
     expect(lowerTop.frameId === lower.id || lowerTop.card).toBe(true);
     await page.getByTestId("focus-set").click();
     await expect(page.getByTestId("focus-clear")).toBeVisible();
+  } finally {
+    server.kill();
+  }
+});
+
+test("created frame title stays readable and clickable at zoom 0.4", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await waitForApp(page, origin);
+    const [a, b] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [await t.addCard("カードA"), await t.addCard("カードB")];
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 80, 120);
+      await t.placeCardOnBoard(ids[1]!, 360, 120);
+      return ids as string[];
+    });
+    const node = (id: string) =>
+      `[data-testid="board-node"][data-card-id="${id}"]`;
+    await page
+      .getByTestId("board-canvas")
+      .click({ position: { x: 24, y: 24 } });
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await page.locator(`${node(b!)} .board-node__paper`).click();
+    await page.getByTestId("frame-create").click();
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("容疑者まわり");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("frame-label")).toHaveText("容疑者まわり");
+    await page.evaluate(() => {
+      (
+        globalThis as unknown as { __argboardTest: TestApi }
+      ).__argboardTest.setBoardViewportLocal({ x: 40, y: 40, zoom: 0.4 });
+    });
+    const labelBox = await box(page, '[data-testid="frame-label"]');
+    const cardBox = await box(page, node(a!));
+    expect(cardBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1);
+    const top = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el?.closest('[data-testid="frame-label"]');
+    }, middle(labelBox));
+    expect(top).toBe(true);
+    await page.getByTestId("frame-label").click();
+    await expect(page.getByTestId("frame-color-pick")).toBeVisible();
+    const paperBox = await box(page, `${node(a!)} .board-node__paper`);
+    const paperPoint = {
+      x: paperBox.x + paperBox.width / 2,
+      y: paperBox.y + paperBox.height * 0.8,
+    };
+    const paperHit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el?.closest(".board-node__paper");
+    }, paperPoint);
+    expect(paperHit).toBe(true);
+    await page.mouse.click(paperPoint.x, paperPoint.y);
+    await expect(page.locator(`${node(a!)}.is-selected`)).toHaveCount(1);
   } finally {
     server.kill();
   }

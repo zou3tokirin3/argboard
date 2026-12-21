@@ -38,6 +38,7 @@ import {
   panelPhase,
   pasteExploreImage,
   patchExploreImageDraft,
+  phoneInspectorVisible,
   pickAndImportProject,
   placeCardOnBoard,
   project,
@@ -57,6 +58,7 @@ import {
   selectedLinkId,
   selectSingleCard,
   setAppMode,
+  setBoardViewportLocal,
   setPanelPhase,
   shareLink,
   shareProject,
@@ -176,6 +178,11 @@ declare global {
       selectCardFromStream: (cardId: string) => void;
       selectCardFromBoard: (cardId: string) => void;
       selectSingleCard: (cardId: string) => void;
+      setBoardViewportLocal: (viewport: {
+        x: number;
+        y: number;
+        zoom: number;
+      }) => void;
     };
   }
 }
@@ -665,10 +672,20 @@ function RightPanelB() {
   const narrow = useNarrowScreen();
   const isOpen = narrow || captureRightOpen.value;
   const hasSelection = !!(selectedCardId.value || selectedLinkId.value);
+  const logOpen = panelPhase.value !== "closed";
   const [phoneInspectorReady, setPhoneInspectorReady] = useState(false);
+  const phoneInspectorShown =
+    narrow && hasSelection && phoneInspectorReady && !logOpen;
 
   useEffect(() => {
-    if (!narrow || !hasSelection) {
+    phoneInspectorVisible.value = phoneInspectorShown;
+    return () => {
+      phoneInspectorVisible.value = false;
+    };
+  }, [phoneInspectorShown]);
+
+  useEffect(() => {
+    if (!narrow || !hasSelection || logOpen) {
       setPhoneInspectorReady(false);
       return;
     }
@@ -693,7 +710,7 @@ function RightPanelB() {
       window.removeEventListener("pointerup", onRelease, true);
       window.removeEventListener("pointercancel", onRelease, true);
     };
-  }, [narrow, hasSelection]);
+  }, [narrow, hasSelection, logOpen]);
 
   return (
     <div class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}`}>
@@ -732,7 +749,7 @@ function RightPanelB() {
           )}
         </div>
       )}
-      {narrow && hasSelection && phoneInspectorReady ? (
+      {phoneInspectorShown ? (
         <div class="phone-inspector" data-testid="phone-inspector">
           <button
             type="button"
@@ -1053,6 +1070,7 @@ if (isTest) {
     selectCardFromStream,
     selectCardFromBoard,
     selectSingleCard,
+    setBoardViewportLocal,
   };
   document.documentElement.dataset.test = "true";
 } else if ("serviceWorker" in navigator) {
