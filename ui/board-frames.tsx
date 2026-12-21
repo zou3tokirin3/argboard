@@ -112,19 +112,23 @@ export function FrameLayer({
   );
 }
 
-/** 名前はカードより前に置く。カードや糸が重なっても押せるようにする。 */
+/** 題名の帯。カードより奥に置き、カードの選択とドラッグを奪わない。 */
 export function FrameLabels({
   frames,
   zoom,
   viewport,
   canvasRef,
   onLabelPointerDown,
+  showLabels = true,
+  showPick = true,
 }: {
   frames: readonly Frame[];
   zoom: number;
   viewport: { x: number; y: number; zoom: number };
   canvasRef: { current: HTMLDivElement | null };
   onLabelPointerDown: (event: PointerEvent, frameId: string) => void;
+  showLabels?: boolean;
+  showPick?: boolean;
 }) {
   const ordered = orderFrames(frames);
   const narrow = useNarrowScreen();
@@ -183,42 +187,50 @@ export function FrameLabels({
       : null;
   return (
     <g class="frame-labels">
-      {ordered.map((frame) =>
-        editingFrameId.value === frame.id ? null : (
-          <g
-            key={frame.id}
-            class={`frame frame--${frameColorOf(frame)}`}
-            transform={`translate(${frame.x} ${frame.y}) scale(${1 / zoom})`}
-          >
-            <foreignObject
-              class="frame__label-box"
-              x="0"
-              y="0"
-              width={Math.max(frame.w * zoom, 24)}
-              height={LABEL.height}
-            >
-              <div
-                class={`frame-label ${frame.title ? "" : "is-untitled"}`}
-                data-testid="frame-label"
-                data-frame-id={frame.id}
-                title={frame.title || undefined}
-                ref={(el) => {
-                  if (el) labelRefs.current.set(frame.id, el);
-                  else labelRefs.current.delete(frame.id);
-                }}
-                onPointerDown={(event) => onLabelPointerDown(event, frame.id)}
-                onDblClick={() => {
-                  if (narrow) return;
-                  editingFrameId.value = frame.id;
-                }}
+      {showLabels
+        ? ordered.map((frame) =>
+            editingFrameId.value === frame.id ? null : (
+              <g
+                key={frame.id}
+                class={`frame frame--${frameColorOf(frame)}`}
+                transform={`translate(${frame.x} ${frame.y}) scale(${1 / zoom})`}
               >
-                {frame.title || t("board.frame.untitled")}
-              </div>
-            </foreignObject>
-          </g>
-        ),
-      )}
-      {!narrow && selected && pickAt && editingFrameId.value !== selected.id ? (
+                <foreignObject
+                  class="frame__label-box"
+                  x="0"
+                  y="0"
+                  width={Math.max(frame.w * zoom, 24)}
+                  height={LABEL.height}
+                >
+                  <div
+                    class={`frame-label ${frame.title ? "" : "is-untitled"}`}
+                    data-testid="frame-label"
+                    data-frame-id={frame.id}
+                    title={frame.title || undefined}
+                    ref={(el) => {
+                      if (el) labelRefs.current.set(frame.id, el);
+                      else labelRefs.current.delete(frame.id);
+                    }}
+                    onPointerDown={(event) =>
+                      onLabelPointerDown(event, frame.id)
+                    }
+                    onDblClick={() => {
+                      if (narrow) return;
+                      editingFrameId.value = frame.id;
+                    }}
+                  >
+                    {frame.title || t("board.frame.untitled")}
+                  </div>
+                </foreignObject>
+              </g>
+            ),
+          )
+        : null}
+      {showPick &&
+      !narrow &&
+      selected &&
+      pickAt &&
+      editingFrameId.value !== selected.id ? (
         <g
           class={`frame frame--${frameColorOf(selected)}`}
           transform={`translate(${selected.x} ${selected.y}) scale(${1 / zoom})`}

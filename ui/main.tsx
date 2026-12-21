@@ -643,11 +643,57 @@ function CaptureChrome() {
   );
 }
 
+/** タッチの pointerdown 中は true。電話用インスペクタを指の下に出さないために使う。 */
+let pointerIsDown = false;
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      pointerIsDown = true;
+    },
+    true,
+  );
+  const releasePointer = () => {
+    pointerIsDown = false;
+  };
+  window.addEventListener("pointerup", releasePointer, true);
+  window.addEventListener("pointercancel", releasePointer, true);
+}
+
 // ── パターンB: 右エリア出し分け ──────────────────────────
 function RightPanelB() {
   const narrow = useNarrowScreen();
   const isOpen = narrow || captureRightOpen.value;
   const hasSelection = !!(selectedCardId.value || selectedLinkId.value);
+  const [phoneInspectorReady, setPhoneInspectorReady] = useState(false);
+
+  useEffect(() => {
+    if (!narrow || !hasSelection) {
+      setPhoneInspectorReady(false);
+      return;
+    }
+    let cancelled = false;
+    const show = () => {
+      if (!cancelled) setPhoneInspectorReady(true);
+    };
+    if (!pointerIsDown) {
+      show();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const onRelease = () => {
+      // click は pointerup の直後に来るので、そのタップが終わるまで待つ。
+      window.setTimeout(show, 0);
+    };
+    window.addEventListener("pointerup", onRelease, true);
+    window.addEventListener("pointercancel", onRelease, true);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pointerup", onRelease, true);
+      window.removeEventListener("pointercancel", onRelease, true);
+    };
+  }, [narrow, hasSelection]);
 
   return (
     <div class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}`}>
@@ -686,7 +732,7 @@ function RightPanelB() {
           )}
         </div>
       )}
-      {narrow && hasSelection ? (
+      {narrow && hasSelection && phoneInspectorReady ? (
         <div class="phone-inspector" data-testid="phone-inspector">
           <button
             type="button"

@@ -54,6 +54,7 @@ import {
   moveCardsOnBoardLocal,
   moveFrameLocal,
   openStoryChrono,
+  panelPhase,
   placeCardOnBoard,
   project,
   replayIndex,
@@ -85,9 +86,13 @@ const MAX_ZOOM = 2.5;
 const DEFAULT_DIMS = NODE_DIMS.m;
 /** 「枠で囲む」の余白と、つまみで縮められる下限。 */
 const FRAME_PADDING = 24;
+/** 題名の帯（30px）より上にカードが来ないよう、上だけ広く取る。 */
+const FRAME_TOP_PADDING = 36;
 const FRAME_MIN = { w: 120, h: 80 };
 /** これより小さい動きは、押しただけとみなす（画面の px）。 */
 const DRAG_SLOP = 3;
+/** 指のタップは少しずれるので、枠の拡大判定は広めにする。 */
+const FRAME_VIEW_SLOP = 12;
 
 function sourceHost(url: string): string {
   try {
@@ -415,7 +420,7 @@ function frameCards(cardIds: readonly string[]): void {
     .map((id) => cardBox(id, board.positions, cards));
   if (boxes.length < 2) return;
   const x = Math.min(...boxes.map((box) => box.x)) - FRAME_PADDING;
-  const y = Math.min(...boxes.map((box) => box.y)) - FRAME_PADDING;
+  const y = Math.min(...boxes.map((box) => box.y)) - FRAME_TOP_PADDING;
   const right = Math.max(...boxes.map((box) => box.x + box.w)) + FRAME_PADDING;
   const bottom = Math.max(...boxes.map((box) => box.y + box.h)) + FRAME_PADDING;
   const frame = createFrame(x, y, right - x, bottom - y, "");
@@ -1358,7 +1363,7 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
       const sx = event.clientX - drag.clientX;
       const sy = event.clientY - drag.clientY;
       if (!drag.started) {
-        if (Math.hypot(sx, sy) < DRAG_SLOP) return;
+        if (Math.hypot(sx, sy) < FRAME_VIEW_SLOP) return;
         drag.started = true;
         canvasRef.current?.setPointerCapture(event.pointerId);
       }
@@ -1436,6 +1441,18 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
       y2: tip.y,
       targetId,
     });
+  }
+
+  function onPointerCancel(event: PointerEvent) {
+    const drag = dragRef.current;
+    if (drag?.type === "frame-view" && !drag.started) {
+      dragRef.current = null;
+      dragging.value = false;
+      setRubber(null);
+      setMarquee(null);
+      return;
+    }
+    void onPointerUp(event);
   }
 
   async function onPointerUp(event: PointerEvent) {
@@ -1566,6 +1583,7 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
+    onPointerCancel,
     onWheel,
     onDragOver,
     onDrop,
@@ -1597,6 +1615,7 @@ export function BoardView() {
     onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
+    onPointerCancel,
     onWheel,
     onDragOver,
     onDrop,
@@ -1650,9 +1669,11 @@ export function BoardView() {
   const cardMap = new Map(current.cards.map((card) => [card.id, card]));
   // 枠の履歴は残さないので、再生中は出さない。
   const frames = replaying ? [] : (board.frames ?? []);
-  const editingFrame = frames.find(
-    (frame) => frame.id === editingFrameId.value,
-  );
+  const logOpen = panelPhase.value !== "closed";
+  const hidePhoneChrome = narrow && logOpen;
+  const editingFrame = narrow
+    ? undefined
+    : frames.find((frame) => frame.id === editingFrameId.value);
   const tagCounts = new Map(
     collectTagUsage(current.cards).map((entry) => [entry.name, entry.count]),
   );
@@ -1744,7 +1765,7 @@ export function BoardView() {
         onPointerDown={onCanvasPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onWheel={onWheel}
         onDragOver={onDragOver}
         onDrop={onDrop}
@@ -1763,7 +1784,7 @@ export function BoardView() {
             hops={hops}
             barAnchorId={barAnchorId}
             onFrame={
-              !replaying && framable.length >= 2
+              !narrow && !replaying && framable.length >= 2
                 ? () => frameCards(framable)
                 : undefined
             }
@@ -1857,6 +1878,16 @@ export function BoardView() {
                 />
               ))}
             </g>
+            {hidePhoneChrome ? null : (
+              <FrameLabels
+                frames={frames}
+                zoom={viewport.zoom}
+                viewport={viewport}
+                canvasRef={canvasRef}
+                onLabelPointerDown={onFrameLabelPointerDown}
+                showPick={false}
+              />
+            )}
             <g class="nodes">
               {board.cardIds.map((cardId) => {
                 const card = cardMap.get(cardId);
@@ -1916,28 +1947,33 @@ export function BoardView() {
             />
           </g>
         </svg>
-        <svg
-          class="board__frame-labels"
-          style="position:absolute;inset:0;pointer-events:none"
-        >
-          <g
-            transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
+        {hidePhoneChrome ? null : (
+          <svg
+            class="board__frame-labels"
+            style="position:absolute;inset:0;pointer-events:none"
           >
-            <FrameLabels
-              frames={frames}
-              zoom={viewport.zoom}
-              viewport={viewport}
-              canvasRef={canvasRef}
-              onLabelPointerDown={onFrameLabelPointerDown}
-            />
-            <FrameHandles
-              frames={frames}
-              zoom={viewport.zoom}
-              onPointerDown={onFrameHandlePointerDown}
-            />
-          </g>
-        </svg>
-        {narrow ? (
+            <g
+              transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
+            >
+              <FrameLabels
+                frames={frames}
+                zoom={viewport.zoom}
+                viewport={viewport}
+                canvasRef={canvasRef}
+                onLabelPointerDown={onFrameLabelPointerDown}
+                showLabels={false}
+              />
+              {narrow ? null : (
+                <FrameHandles
+                  frames={frames}
+                  zoom={viewport.zoom}
+                  onPointerDown={onFrameHandlePointerDown}
+                />
+              )}
+            </g>
+          </svg>
+        )}
+        {narrow && !hidePhoneChrome ? (
           <button
             type="button"
             class="board__show-all"

@@ -346,8 +346,8 @@ test("frame name stays usable when a card covers it", async ({ page }) => {
       },
       {
         id: cover!,
-        x: frame.x,
-        y: frame.y - 46,
+        x: frame.x + 8,
+        y: frame.y + 8,
         from: cover!,
         to: a!,
       },
@@ -358,15 +358,33 @@ test("frame name stays usable when a card covers it", async ({ page }) => {
     expect(coverBox.x + coverBox.width).toBeGreaterThan(labelBox.x);
     expect(coverBox.y).toBeLessThan(labelBox.y + labelBox.height);
     expect(coverBox.y + coverBox.height).toBeGreaterThan(labelBox.y);
+    const overlap = {
+      x: Math.max(labelBox.x, coverBox.x) + 8,
+      y: Math.max(labelBox.y, coverBox.y) + 8,
+    };
     const top = await page.evaluate(({ x, y }) => {
       const el = document.elementFromPoint(x, y);
       return {
         label: !!el?.closest('[data-testid="frame-label"]'),
         card: !!el?.closest('[data-testid="board-node"]'),
       };
-    }, middle(labelBox));
-    expect(top).toEqual({ label: true, card: false });
+    }, overlap);
+    expect(top).toEqual({ label: false, card: true });
+    await page.locator(`${node(cover!)} .board-node__adhesive`).click();
+    await expect(page.locator(`${node(cover!)}.is-selected`)).toHaveCount(1);
+    await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
 
+    await page.evaluate(
+      async ({ id, x, y }) => {
+        const t = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        await t.placeCardOnBoard(id, x, y);
+      },
+      { id: cover!, x: frame.x, y: frame.y + frame.h + 24 },
+    );
+    await page
+      .getByTestId("board-canvas")
+      .click({ position: { x: 24, y: 24 } });
     await label.click();
     await expect(page.getByTestId("frame-handle-se")).toBeVisible();
     await expect(page.locator(`${node(cover!)}.is-selected`)).toHaveCount(0);
@@ -486,7 +504,7 @@ test("frame name stays clickable under the selection bar and thread label bar", 
         await t.placeCardOnBoard(rightId, 360, y);
         await t.connectCards(leftId, rightId);
       },
-      { leftId: left!, rightId: right!, y: frame.y - 87 },
+      { leftId: left!, rightId: right!, y: frame.y - 140 },
     );
     // 糸全体が名前の下でも、糸を選んでラベルバーを出せる。
     await page.locator(".link--hit").last().dispatchEvent("pointerdown", {
@@ -707,20 +725,20 @@ test("selection bar clears two nearby frame names", async ({ page }) => {
       return !!el?.closest('[data-testid="focus-set"]');
     }, middle(barButton));
     expect(barTop).toBe(true);
-    const upperTop = await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      return el
-        ?.closest("[data-testid='frame-label']")
-        ?.getAttribute("data-frame-id");
-    }, middle(upperLabel));
-    const lowerTop = await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      return el
-        ?.closest("[data-testid='frame-label']")
-        ?.getAttribute("data-frame-id");
-    }, middle(lowerLabel));
-    expect(upperTop).toBe(upper.id);
-    expect(lowerTop).toBe(lower.id);
+    const hitAt = (point: { x: number; y: number }) =>
+      page.evaluate(({ x, y }) => {
+        const el = document.elementFromPoint(x, y);
+        return {
+          frameId: el
+            ?.closest("[data-testid='frame-label']")
+            ?.getAttribute("data-frame-id"),
+          card: !!el?.closest('[data-testid="board-node"]'),
+        };
+      }, point);
+    const upperTop = await hitAt(middle(upperLabel));
+    const lowerTop = await hitAt(middle(lowerLabel));
+    expect(upperTop.frameId === upper.id || upperTop.card).toBe(true);
+    expect(lowerTop.frameId === lower.id || lowerTop.card).toBe(true);
     await page.getByTestId("focus-set").click();
     await expect(page.getByTestId("focus-clear")).toBeVisible();
   } finally {

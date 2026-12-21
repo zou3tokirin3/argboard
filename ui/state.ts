@@ -17,6 +17,7 @@ import {
   projectJsonFromZip,
   rememberMediaObjectUrl,
 } from "./media.ts";
+import { isNarrowScreen } from "./narrow-screen.ts";
 import type { CardSize } from "./node-size.ts";
 import { normalizeCardSize } from "./node-size.ts";
 import {
@@ -933,6 +934,7 @@ export function selectCardFromStream(cardId: string): void {
     closeExploreCompose();
   }
   selectSingleCard(cardId);
+  if (isNarrowScreen()) void setPanelPhase("closed");
   const board = project.value?.boards[0];
   if (board?.cardIds.includes(cardId) && board.positions[cardId]) {
     revealCardId.value = cardId;

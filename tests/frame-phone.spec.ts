@@ -1,6 +1,6 @@
 import * as cp from "node:child_process";
 import * as net from "node:net";
-import { expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 
 function freePort(): Promise<number> {
   return new Promise((resolve) => {
@@ -15,8 +15,10 @@ function freePort(): Promise<number> {
 type TestApi = {
   importProjectFromText: (text: string) => Promise<unknown>;
   setAppMode: (mode: "contemplate") => Promise<void>;
-  setPanelPhase: (phase: "closed") => Promise<void>;
+  setPanelPhase: (phase: "closed" | "rail") => Promise<void>;
+  placeCardOnBoard: (id: string, x: number, y: number) => Promise<void>;
   getState: () => {
+    cards: { id: string; role?: string; tags?: string[] }[];
     boards: {
       viewport?: { x: number; y: number; zoom: number };
       frames?: { id: string; x: number; y: number; w: number; h: number }[];
@@ -24,22 +26,32 @@ type TestApi = {
   };
 };
 
+const PNG_1X1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 const SEED = {
   version: 1,
   id: "phone-p2",
   name: "駅の調査",
   createdAt: 1,
   cards: [
-    { id: "a", title: "改札の張り紙", foundAt: 1 },
+    { id: "a", title: "改札の張り紙", foundAt: 1, tags: ["駅"] },
     { id: "b", title: "掲示板の暗号", foundAt: 1 },
+    { id: "c", title: "下のカード", foundAt: 1, tags: ["駅"] },
   ],
   links: [],
   boards: [
     {
       id: "main-board",
       name: "メインボード",
-      cardIds: ["a", "b"],
-      positions: { a: { x: 32, y: 80 }, b: { x: 280, y: 80 } },
+      cardIds: ["a", "b", "c"],
+      positions: {
+        a: { x: 32, y: 80 },
+        b: { x: 280, y: 80 },
+        c: { x: 48, y: 520 },
+      },
       frames: [
         {
           id: "f1",
@@ -65,11 +77,7 @@ const SEED = {
   ui: { panelPhase: "closed" },
 };
 
-async function withPhone(
-  page: Page,
-  viewport: { width: number; height: number },
-  run: () => Promise<void>,
-) {
+async function withServer(run: (origin: string) => Promise<void>) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   const server = cp.spawn("node", ["scripts/serve.js"], {
@@ -80,32 +88,75 @@ async function withPhone(
     await expect
       .poll(async () => (await fetch(origin).catch(() => null))?.ok)
       .toBe(true);
-    await page.addInitScript(() => {
-      localStorage.setItem("argboard.installTipDismissed", "1");
-    });
-    await page.setViewportSize(viewport);
-    await page.goto(`${origin}/?test=1`);
-    await page.waitForFunction(
-      () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
-    );
-    await page.evaluate(async (seed) => {
-      const api = (globalThis as unknown as { __argboardTest: TestApi })
-        .__argboardTest;
-      await api.importProjectFromText(JSON.stringify(seed));
-      await api.setAppMode("contemplate");
-      await api.setPanelPhase("closed");
-    }, SEED);
-    await expect(page.getByTestId("frame-label").first()).toBeVisible();
-    await run();
+    await run(origin);
   } finally {
     server.kill();
   }
 }
 
+async function openSeeded(page: Page, origin: string) {
+  await page.addInitScript(() => {
+    localStorage.setItem("argboard.installTipDismissed", "1");
+  });
+  await page.goto(`${origin}/?test=1`);
+  await page.waitForFunction(
+    () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
+  );
+  await page.evaluate(async (seed) => {
+    const api = (globalThis as unknown as { __argboardTest: TestApi })
+      .__argboardTest;
+    await api.importProjectFromText(JSON.stringify(seed));
+    await api.setAppMode("contemplate");
+    await api.setPanelPhase("closed");
+  }, SEED);
+  await expect(page.getByTestId("frame-label").first()).toBeVisible();
+}
+
+async function withDesktop(
+  page: Page,
+  viewport: { width: number; height: number },
+  run: () => Promise<void>,
+) {
+  await withServer(async (origin) => {
+    await page.setViewportSize(viewport);
+    await openSeeded(page, origin);
+    await run();
+  });
+}
+
+async function withPhone(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  run: (page: Page) => Promise<void>,
+) {
+  await withServer(async (origin) => {
+    const context = await browser.newContext({
+      viewport,
+      hasTouch: true,
+      isMobile: true,
+    });
+    const page = await context.newPage();
+    try {
+      await openSeeded(page, origin);
+      await run(page);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+function apiState(page: Page) {
+  return page.evaluate(() =>
+    (
+      globalThis as unknown as { __argboardTest: TestApi }
+    ).__argboardTest.getState(),
+  );
+}
+
 test("PC keeps frame editing and uses the title band colors", async ({
   page,
 }) => {
-  await withPhone(page, { width: 1400, height: 900 }, async () => {
+  await withDesktop(page, { width: 1400, height: 900 }, async () => {
     await page.getByTestId("frame-label").first().click();
     await expect(page.getByTestId("frame-color-pick")).toBeVisible();
     await expect(page.getByTestId("frame-handle-se")).toBeVisible();
@@ -127,9 +178,9 @@ for (const screen of [
   { name: "740x360", width: 740, height: 360 },
 ] as const) {
   test(`${screen.name}: phone is view-only and can zoom a frame`, async ({
-    page,
+    browser,
   }) => {
-    await withPhone(page, screen, async () => {
+    await withPhone(browser, screen, async (page) => {
       const header = await page.locator(".topbar").boundingBox();
       const board = await page.locator(".board").boundingBox();
       const capture = await page.getByTestId("capture-input").boundingBox();
@@ -148,42 +199,19 @@ for (const screen of [
       await expect(page.getByTestId("project-menu-toggle")).toBeVisible();
       await expect(page.locator(".ui-variant-badge")).toBeVisible();
 
-      const before = await page.evaluate(
-        () =>
-          (
-            globalThis as unknown as { __argboardTest: TestApi }
-          ).__argboardTest.getState().boards[0]!.frames![0],
-      );
-      const zoomBefore = await page.evaluate(
-        () =>
-          (
-            globalThis as unknown as { __argboardTest: TestApi }
-          ).__argboardTest.getState().boards[0]!.viewport?.zoom ?? 1,
-      );
-      await page.getByTestId("frame-label").first().click();
+      const before = (await apiState(page)).boards[0]!.frames![0];
+      const zoomBefore = (await apiState(page)).boards[0]!.viewport?.zoom ?? 1;
+      await page.getByTestId("frame-label").first().tap();
       await expect
-        .poll(async () => {
-          const zoom = await page.evaluate(
-            () =>
-              (
-                globalThis as unknown as { __argboardTest: TestApi }
-              ).__argboardTest.getState().boards[0]!.viewport?.zoom ?? 1,
-          );
-          return zoom;
-        })
+        .poll(async () => (await apiState(page)).boards[0]!.viewport?.zoom ?? 1)
         .toBeGreaterThan(zoomBefore);
-      const afterTap = await page.evaluate(
-        () =>
-          (
-            globalThis as unknown as { __argboardTest: TestApi }
-          ).__argboardTest.getState().boards[0]!.frames![0],
-      );
+      const afterTap = (await apiState(page)).boards[0]!.frames![0];
       expect(afterTap).toEqual(before);
       await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
       await page.getByTestId("frame-label").first().dblclick();
       await expect(page.getByTestId("frame-name-field")).toHaveCount(0);
 
-      await page.getByTestId("board-show-all").click();
+      await page.getByTestId("board-show-all").tap();
       const canvas = await page.getByTestId("board-canvas").boundingBox();
       expect(canvas).not.toBeNull();
       for (const title of ["駅まわり", "暗号"]) {
@@ -204,15 +232,225 @@ for (const screen of [
       await page
         .locator('[data-testid="board-node"] .board-node__paper')
         .first()
-        .click();
+        .tap();
       await expect(page.getByTestId("phone-inspector")).toBeVisible();
       await expect(page.getByTestId("capture-input")).toBeVisible();
 
-      await page.getByTestId("side-open").click();
+      await page.getByTestId("side-open").tap();
       await expect(page.getByTestId("side-close")).toBeVisible();
-      await page.getByTestId("project-menu-toggle").click();
+      await page.getByTestId("project-menu-toggle").tap();
       await expect(page.getByTestId("export-btn")).toBeVisible();
       await expect(page.locator("#feedback-slot")).toHaveCount(1);
     });
   });
+
+  test(`${screen.name}: tapping a card does not press the inspector`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      const card = page.locator(
+        '[data-testid="board-node"][data-card-id="c"] .board-node__paper',
+      );
+      if (screen.height < 500) {
+        await page.evaluate(async () => {
+          const api = (globalThis as unknown as { __argboardTest: TestApi })
+            .__argboardTest;
+          await api.placeCardOnBoard("c", 420, 100);
+        });
+        await expect(card).toBeVisible();
+        await page
+          .getByTestId("board-canvas")
+          .tap({ position: { x: 16, y: 16 } });
+        await expect(page.getByTestId("phone-inspector")).toHaveCount(0);
+      }
+      const before = (await apiState(page)).cards.find(
+        (item) => item.id === "c",
+      );
+      await card.tap();
+      await expect(page.getByTestId("phone-inspector")).toBeVisible();
+      await expect(
+        page.locator(
+          '[data-testid="board-node"][data-card-id="c"].is-selected',
+        ),
+      ).toHaveCount(1);
+      const after = (await apiState(page)).cards.find(
+        (item) => item.id === "c",
+      );
+      expect(after?.role ?? "finding").toBe(before?.role ?? "finding");
+      expect(after?.tags ?? []).toEqual(before?.tags ?? []);
+      await expect(
+        page.getByTestId("inspector-card-role-thought"),
+      ).toBeVisible();
+    });
+  });
+
+  test(`${screen.name}: focusing capture keeps the title field wide`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      const input = page.getByTestId("capture-input");
+      const before = await input.boundingBox();
+      expect(before).not.toBeNull();
+      await input.tap();
+      const after = await input.boundingBox();
+      const form = await page.locator(".right-panel-b .capture").boundingBox();
+      expect(after).not.toBeNull();
+      expect(form).not.toBeNull();
+      expect(after!.width).toBeGreaterThan(Math.min(140, screen.width * 0.4));
+      expect(after!.width).toBeGreaterThan(before!.width * 0.85);
+      expect(form!.height).toBeLessThanOrEqual(56);
+    });
+  });
+
+  test(`${screen.name}: a card on the title band stays selectable`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      await page.evaluate(async () => {
+        const api = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        await api.placeCardOnBoard("a", 24, 48);
+      });
+      const zoomBefore = (await apiState(page)).boards[0]!.viewport?.zoom ?? 1;
+      await page
+        .locator(
+          '[data-testid="board-node"][data-card-id="a"] .board-node__adhesive',
+        )
+        .tap();
+      await expect(
+        page.locator(
+          '[data-testid="board-node"][data-card-id="a"].is-selected',
+        ),
+      ).toHaveCount(1);
+      const zoomAfter = (await apiState(page)).boards[0]!.viewport?.zoom ?? 1;
+      expect(zoomAfter).toBeCloseTo(zoomBefore);
+    });
+  });
+
+  test(`${screen.name}: phone cannot create or rename a frame`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      await page
+        .locator(
+          '[data-testid="board-node"][data-card-id="a"] .board-node__paper',
+        )
+        .tap();
+      await expect(page.getByTestId("phone-inspector")).toBeVisible();
+      await page
+        .locator(
+          '[data-testid="board-node"][data-card-id="b"] .board-node__paper',
+        )
+        .tap();
+      await expect(page.getByTestId("frame-create")).toHaveCount(0);
+      await expect(page.getByTestId("frame-name-field")).toHaveCount(0);
+      expect((await apiState(page)).boards[0]!.frames).toHaveLength(2);
+    });
+  });
+
+  test(`${screen.name}: opening the log hides show-all`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      await page.getByTestId("side-open").tap();
+      await expect(page.getByTestId("side-close")).toBeVisible();
+      await expect(page.getByTestId("board-show-all")).toHaveCount(0);
+      await expect(page.getByTestId("frame-label")).toHaveCount(0);
+    });
+  });
+
+  test(`${screen.name}: project menu stays wide and reachable`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      await page.getByTestId("project-menu-toggle").tap();
+      const panel = page.locator(".project-menu__panel");
+      await expect(panel).toBeVisible();
+      const box = await panel.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThan(screen.width * 0.7);
+      await page.getByTestId("export-btn").scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("export-btn")).toBeVisible();
+      const exportBox = await page.getByTestId("export-btn").boundingBox();
+      expect(exportBox).not.toBeNull();
+      expect(exportBox!.y + exportBox!.height).toBeLessThanOrEqual(
+        screen.height + 1,
+      );
+      await page.locator("#feedback-slot").scrollIntoViewIfNeeded();
+      await expect(page.locator("#feedback-slot")).toBeVisible();
+    });
+  });
+
+  test(`${screen.name}: a slightly jittery frame tap still zooms`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      const label = await page.getByTestId("frame-label").first().boundingBox();
+      expect(label).not.toBeNull();
+      const zoomBefore = (await apiState(page)).boards[0]!.viewport?.zoom ?? 1;
+      const x = label!.x + Math.min(16, label!.width / 2);
+      const y = label!.y + label!.height / 2;
+      await page.evaluate(
+        ({ x, y }) => {
+          const target = document.elementFromPoint(x, y);
+          if (!target) throw new Error("frame label missing");
+          const fire = (type: string, cx: number, cy: number) => {
+            target.dispatchEvent(
+              new PointerEvent(type, {
+                bubbles: true,
+                cancelable: true,
+                clientX: cx,
+                clientY: cy,
+                pointerId: 1,
+                pointerType: "touch",
+                isPrimary: true,
+                buttons: type === "pointerup" ? 0 : 1,
+              }),
+            );
+          };
+          fire("pointerdown", x, y);
+          fire("pointermove", x + 8, y);
+          fire("pointerup", x + 8, y);
+        },
+        { x, y },
+      );
+      await expect
+        .poll(async () => (await apiState(page)).boards[0]!.viewport?.zoom ?? 1)
+        .toBeGreaterThan(zoomBefore);
+    });
+  });
 }
+
+test("740x360: image staging keeps submit reachable", async ({ browser }) => {
+  await withPhone(browser, { width: 740, height: 360 }, async (page) => {
+    await page.getByTestId("capture-image-slot").setInputFiles({
+      name: "dot.png",
+      mimeType: "image/png",
+      buffer: PNG_1X1,
+    });
+    await expect(
+      page.getByTestId("capture-image-staging-submit"),
+    ).toBeVisible();
+    const board = await page.locator(".board").boundingBox();
+    expect(board).not.toBeNull();
+    expect(board!.height).toBeGreaterThan(80);
+    const submit = page.getByTestId("capture-image-staging-submit");
+    await submit.scrollIntoViewIfNeeded();
+    const box = await submit.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(361);
+    const hit = await page.evaluate(
+      ({ x, y }) => {
+        const el = document.elementFromPoint(x, y);
+        return (
+          el?.closest("[data-testid='capture-image-staging-submit']") != null
+        );
+      },
+      { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 },
+    );
+    expect(hit).toBe(true);
+    await page.getByTestId("capture-image-staging-cancel").tap();
+    await expect(page.getByTestId("capture-input")).toBeVisible();
+  });
+});
