@@ -727,6 +727,35 @@ export function applyDeleteFrame(
 type Origins = Record<string, { x: number; y: number }>;
 export type FrameMove = { frames: Origins; cards: Origins };
 
+/** Same test the board uses: a card belongs when its center is inside. */
+export function cardCenterInFrame(
+  pos: { x: number; y: number },
+  dims: { w: number; h: number },
+  frame: Pick<Frame, "x" | "y" | "w" | "h">,
+): boolean {
+  const cx = pos.x + dims.w / 2;
+  const cy = pos.y + dims.h / 2;
+  return (
+    cx >= frame.x &&
+    cx <= frame.x + frame.w &&
+    cy >= frame.y &&
+    cy <= frame.y + frame.h
+  );
+}
+
+/** Same test a frame move uses for inner frames (docs/frame-ux.md §4.2). */
+export function frameContainsFrame(
+  outer: Pick<Frame, "x" | "y" | "w" | "h">,
+  inner: Pick<Frame, "x" | "y" | "w" | "h">,
+): boolean {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.w <= outer.x + outer.w &&
+    inner.y + inner.h <= outer.y + outer.h
+  );
+}
+
 /**
  * Decide what travels with a frame, once, when the move starts: cards whose
  * center is inside, and frames lying entirely inside (docs/frame-ux.md §4.2).
@@ -738,27 +767,16 @@ export function captureFrameMove(
   const board = project.boards[0];
   const frame = board?.frames?.find((f) => f.id === frameId);
   if (!board || !frame) return null;
-  const right = frame.x + frame.w;
-  const bottom = frame.y + frame.h;
   const move: FrameMove = { frames: {}, cards: {} };
   for (const f of board.frames!) {
-    if (
-      f.id === frameId ||
-      (f.x >= frame.x &&
-        f.y >= frame.y &&
-        f.x + f.w <= right &&
-        f.y + f.h <= bottom)
-    )
+    if (f.id === frameId || frameContainsFrame(frame, f))
       move.frames[f.id] = { x: f.x, y: f.y };
   }
   for (const cardId of board.cardIds) {
     const pos = board.positions[cardId];
     if (!pos) continue;
     const dims = dimsForCardId(cardId, project.cards);
-    const cx = pos.x + dims.w / 2;
-    const cy = pos.y + dims.h / 2;
-    if (cx >= frame.x && cx <= right && cy >= frame.y && cy <= bottom)
-      move.cards[cardId] = pos;
+    if (cardCenterInFrame(pos, dims, frame)) move.cards[cardId] = pos;
   }
   return move;
 }
