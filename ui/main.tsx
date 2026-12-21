@@ -25,6 +25,7 @@ import {
   enterReplay,
   exploreComposeCardId,
   exploreImageDraft,
+  exportMarkdown,
   exportProject,
   flushSave,
   hasProject,
@@ -428,6 +429,18 @@ function TopBar() {
                 }}
               >
                 {t("main.export")}
+              </button>
+              <button
+                type="button"
+                class="project-menu__action"
+                data-testid="export-markdown-btn"
+                role="menuitem"
+                onClick={() => {
+                  exportMarkdown();
+                  setProjectMenuOpen(false);
+                }}
+              >
+                {t("main.exportMarkdown")}
               </button>
               <button
                 type="button"

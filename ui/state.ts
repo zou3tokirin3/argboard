@@ -2,6 +2,7 @@ import { computed, signal } from "@preact/signals";
 import { t } from "../src/i18n/index.ts";
 import type { ParsedCapture } from "./capture-notation.ts";
 import { store as defaultStore, type Store } from "./db.ts";
+import { projectToMarkdown } from "./export-markdown.ts";
 import { compressImage } from "./image-compress.ts";
 import {
   buildZip,
@@ -1729,6 +1730,19 @@ export async function exportProject(): Promise<void> {
   const anchor = document.createElement("a");
   anchor.href = URL.createObjectURL(blob);
   anchor.download = `${current.name.replaceAll(/[\\/:*?"<>|]/g, "-")}.zip`;
+  anchor.click();
+  URL.revokeObjectURL(anchor.href);
+}
+
+export function exportMarkdown(): void {
+  const current = project.value;
+  if (!current) return;
+  const blob = new Blob([projectToMarkdown(current)], {
+    type: "text/markdown;charset=utf-8",
+  });
+  const anchor = document.createElement("a");
+  anchor.href = URL.createObjectURL(blob);
+  anchor.download = `${current.name.replaceAll(/[\\/:*?"<>|]/g, "-")}.md`;
   anchor.click();
   URL.revokeObjectURL(anchor.href);
 }

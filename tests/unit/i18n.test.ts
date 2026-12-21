@@ -114,6 +114,7 @@ test("extracted surface contains no Japanese UI literals", () => {
     "ui/icon-tip.tsx",
     "ui/thought-outcome-icon.tsx",
     "ui/sync-client.ts",
+    "ui/export-markdown.ts",
   ]) {
     const source = readFileSync(
       new URL(`../../${path}`, import.meta.url),
