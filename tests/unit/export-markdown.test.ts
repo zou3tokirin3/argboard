@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { en } from "../../src/i18n/en.ts";
+import { createTranslator } from "../../src/i18n/index.ts";
 import { projectToMarkdown } from "../../ui/export-markdown.ts";
 import { createEmptyProject } from "../../ui/project.ts";
 import type { Project } from "../../ui/types.ts";
@@ -122,6 +124,12 @@ function sampleProject(): Project {
   return project;
 }
 
+function mermaidBlocks(markdown: string): string[] {
+  return [...markdown.matchAll(/```mermaid\n([\s\S]*?)\n```/g)].map(
+    (match) => match[1] ?? "",
+  );
+}
+
 test("markdown export uses screen words and omits coordinates and image ids", () => {
   const markdown = projectToMarkdown(sampleProject());
   assert.match(markdown, /^# 灯台の声・調査ボード/m);
@@ -130,25 +138,130 @@ test("markdown export uses screen words and omits coordinates and image ids", ()
   assert.match(markdown, /発見: 駅前のポスター/);
   assert.match(markdown, /考察: ポスターは事件当日に貼られた（未検証）/);
   assert.match(markdown, /考察: 日記の作者は元灯台守（採用）/);
-  assert.match(markdown, /未配置: 商店街の掲示板に同じ字のメモ/);
+  assert.match(markdown, /未配置（発見）: 商店街の掲示板に同じ字のメモ/);
   assert.match(markdown, /subgraph f0\["枠: 駅前・ポスター周辺"\]/);
   assert.match(markdown, /要検討: 日付が合わない/);
-  assert.match(markdown, /出どころ: 駅前のポスター/);
+  assert.match(markdown, /作中時間: Day1 08:30/);
+  assert.match(markdown, /発見元: 駅前のポスター/);
   assert.match(markdown, /画像は含みません。/);
   assert.doesNotMatch(markdown, /held|contradicts|foundVia|"x":/);
   assert.doesNotMatch(markdown, /"poster"|local-media/);
+  assert.doesNotMatch(markdown, /作中の時間|出どころ/);
 });
 
 test("special characters in titles, labels and bodies stay inside mermaid and markdown", () => {
   const markdown = projectToMarkdown(sampleProject());
-  const mermaid = markdown.split("```mermaid\n")[1]?.split("\n```")[0] ?? "";
+  const mermaid = mermaidBlocks(markdown)[0] ?? "";
   assert.equal(mermaid.includes("```"), false);
-  assert.equal(mermaid.includes("\n```"), false);
   assert.match(mermaid, /#quot;/);
   assert.match(mermaid, /#91;/);
   assert.match(mermaid, /#124;/);
-  assert.match(markdown, /```/);
-  assert.doesNotMatch(markdown.split("## カードの中身")[1] ?? "", /^```$/m);
+  assert.match(markdown, /````\n改札前の黒いポスター。\n```\nQR\n```\n````/);
+  assert.equal(markdown.includes("'''"), false);
+});
+
+test("review cases keep later cards visible and preserve raw text", () => {
+  const project = createEmptyProject(
+    "題名 <script>alert(1)</script> [click](https://evil.example)",
+    1,
+  );
+  project.cards = [
+    {
+      id: "tilde",
+      title: "A ``` B",
+      body: "文\n~~~\ncode\n~~~\n終わり\n```\nfence\n```",
+      foundAt: 1,
+    },
+    {
+      id: "html",
+      title: "<b>bold</b> & < >",
+      body: "<!-- hide\n## つながり\n<img src=x onerror=alert(1)>",
+      foundAt: 2,
+    },
+    {
+      id: "later",
+      title: "後のカード",
+      body: "残る本文",
+      foundAt: 3,
+    },
+    {
+      id: "unplaced-thought",
+      title: "D unplaced",
+      role: "thought",
+      foundAt: 4,
+    },
+  ];
+  project.links = [
+    {
+      id: "l",
+      from: "tilde",
+      to: "html",
+      label: "<img src=x onerror=alert(1)> & <b>L</b>",
+      kind: "connects",
+      createdAt: 1,
+    },
+  ];
+  project.boards[0]!.cardIds = ["tilde", "html", "later"];
+  project.boards[0]!.positions = {
+    tilde: { x: 10, y: 10 },
+    html: { x: 260, y: 10 },
+    later: { x: 10, y: 180 },
+  };
+
+  const markdown = projectToMarkdown(project);
+  const mermaid = mermaidBlocks(markdown)[0] ?? "";
+
+  assert.match(markdown, /### 発見: 後のカード/);
+  assert.match(markdown, /### 未配置（考察）: D unplaced/);
+  assert.match(markdown, /画像は含みません。/);
+  assert.match(markdown, /### 発見: A \\`\\`\\` B/);
+  assert.match(mermaid, /A #96;#96;#96; B/);
+  assert.equal(markdown.includes("A ''' B"), false);
+  assert.match(markdown, /```\nfence\n```/);
+  assert.match(markdown, /~~~\ncode\n~~~/);
+  assert.match(markdown, /<!-- hide/);
+  assert.match(markdown, /## つながり\n<img src=x onerror=alert\(1\)>/);
+  assert.match(
+    markdown,
+    /# 題名 &lt;script&gt;alert\\\(1\\\)&lt;\/script&gt; \\\[click\\\]\\\(https:\/\/evil\.example\\\)/,
+  );
+  assert.doesNotMatch(markdown, /<script>/);
+  assert.doesNotMatch(markdown, /\[click\]\(https:\/\/evil\.example\)/);
+
+  assert.match(mermaid, /#60;b#62;bold#60;\/b#62; #38; #60; #62;/);
+  assert.match(
+    mermaid,
+    /#60;img src=x onerror=alert\(1\)#62; #38; #60;b#62;L#60;\/b#62;/,
+  );
+  assert.doesNotMatch(mermaid, /<b>|<script>|<img /);
+});
+
+test("English export uses English punctuation and labels", () => {
+  const project = createEmptyProject("Case board", 1);
+  project.cards = [
+    {
+      id: "placed",
+      title: "Poster",
+      tags: ["poster", "station"],
+      foundAt: 1,
+    },
+    {
+      id: "hypo",
+      title: "Hypo",
+      role: "thought",
+      outcome: "held",
+      foundVia: "placed",
+      foundAt: 2,
+    },
+  ];
+  project.boards[0]!.cardIds = ["placed"];
+  project.boards[0]!.positions = { placed: { x: 10, y: 10 } };
+  const markdown = projectToMarkdown(project, createTranslator(en));
+  assert.match(markdown, /Discovery: Poster/);
+  assert.match(markdown, /Unplaced \(Thought\): Hypo \(Accepted\)/);
+  assert.match(markdown, /Tags: poster, station/);
+  assert.match(markdown, /Discovery origin: Poster/);
+  assert.doesNotMatch(markdown, /[（）、]/);
 });
 
 test("empty boards, cards and links still produce a document", () => {
@@ -167,7 +280,7 @@ test("empty boards, cards and links still produce a document", () => {
   const noBoards = sampleProject();
   noBoards.boards = [];
   const noBoardMarkdown = projectToMarkdown(noBoards);
-  assert.match(noBoardMarkdown, /未配置: /);
+  assert.match(noBoardMarkdown, /未配置（発見）: /);
 });
 
 test("overlapping and nested frames keep every card once", () => {
@@ -178,7 +291,7 @@ test("overlapping and nested frames keep every card once", () => {
     { id: "overlap", title: "重なり", x: 200, y: 20, w: 500, h: 400 },
   ];
   const markdown = projectToMarkdown(project);
-  const mermaid = markdown.split("```mermaid\n")[1]?.split("\n```")[0] ?? "";
+  const mermaid = mermaidBlocks(markdown)[0] ?? "";
   const posterNodes = mermaid.match(/発見: 駅前のポスター/g) ?? [];
   assert.equal(posterNodes.length, 1);
   assert.match(mermaid, /subgraph f0\["枠: 外側"\]/);

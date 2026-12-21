@@ -2,47 +2,83 @@ import { t } from "../src/i18n/index.ts";
 import { dimsForCardId } from "./node-size.ts";
 import { cardCenterInFrame, frameContainsFrame } from "./project.ts";
 import { formatStoryWhenLabel, hasStoryWhen } from "./story-when.ts";
-import { thoughtOutcomeLabel } from "./thought-outcome.ts";
+import type { ThoughtOutcome } from "./thought-outcome.ts";
 import type { Board, Card, Frame, Link, Project } from "./types.ts";
 
+type Translate = typeof t;
+
 function oneLine(text: string): string {
-  return text.replace(/\r\n|\r|\n/g, " ").replaceAll("```", "'''");
+  return text.replace(/\r\n|\r|\n/g, " ");
 }
 
 function escapeMermaid(text: string): string {
   return oneLine(text)
     .replaceAll("#", "#35;")
+    .replaceAll("&", "#38;")
     .replaceAll('"', "#quot;")
+    .replaceAll("<", "#60;")
+    .replaceAll(">", "#62;")
     .replaceAll("[", "#91;")
     .replaceAll("]", "#93;")
     .replaceAll("|", "#124;")
     .replaceAll("`", "#96;");
 }
 
-function cardRoleLabel(card: Card): string {
-  return card.role === "thought"
-    ? t("stream.role.thought")
-    : t("stream.role.finding");
+function escapeMarkdownValue(text: string): string {
+  return oneLine(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll("\\", "\\\\")
+    .replace(/([`*_{}[\]()#+\-!|])/g, "\\$1");
 }
 
-function thoughtSuffix(card: Card): string {
+function cardRoleLabel(card: Card, translate: Translate): string {
+  return card.role === "thought"
+    ? translate("stream.role.thought")
+    : translate("stream.role.finding");
+}
+
+function outcomeLabel(outcome: ThoughtOutcome, translate: Translate): string {
+  switch (outcome) {
+    case "open":
+      return translate("thoughtOutcome.open.label");
+    case "held":
+      return translate("thoughtOutcome.held.label");
+    case "failed":
+      return translate("thoughtOutcome.failed.label");
+  }
+}
+
+function thoughtSuffix(card: Card, translate: Translate): string {
   if (card.role !== "thought" || !card.outcome) return "";
-  return `（${thoughtOutcomeLabel(card.outcome)}）`;
+  return translate("export.markdown.outcome", {
+    outcome: outcomeLabel(card.outcome, translate),
+  });
 }
 
 function isPlaced(cardId: string, boards: readonly Board[]): boolean {
   return boards.some((board) => board.cardIds.includes(cardId));
 }
 
-function nodeCaption(card: Card, placed: boolean): string {
-  const title = `${card.title}${thoughtSuffix(card)}`;
-  if (!placed) return `${t("stream.status.unplaced")}: ${title}`;
-  return `${cardRoleLabel(card)}: ${title}`;
+function nodeCaption(
+  card: Card,
+  placed: boolean,
+  translate: Translate,
+): string {
+  const title = `${card.title}${thoughtSuffix(card, translate)}`;
+  if (!placed) {
+    return `${translate("export.markdown.unplacedRole", {
+      placement: translate("stream.status.unplaced"),
+      role: cardRoleLabel(card, translate),
+    })}: ${title}`;
+  }
+  return `${cardRoleLabel(card, translate)}: ${title}`;
 }
 
-function frameCaption(frame: Frame): string {
-  const title = frame.title.trim() || t("board.frame.untitled");
-  return `${t("export.markdown.frame")}: ${title}`;
+function frameCaption(frame: Frame, translate: Translate): string {
+  const title = frame.title.trim() || translate("board.frame.untitled");
+  return `${translate("export.markdown.frame")}: ${title}`;
 }
 
 function mermaidFence(source: string): string {
@@ -53,12 +89,10 @@ function mermaidFence(source: string): string {
 }
 
 function markdownBody(body: string): string {
-  const text = body.replaceAll("```", "'''");
-  if (!text.includes("`")) return text;
   let ticks = 3;
-  while (text.includes("`".repeat(ticks))) ticks += 1;
+  while (body.includes("`".repeat(ticks))) ticks += 1;
   const fence = "`".repeat(ticks);
-  return `${fence}\n${text}\n${fence}`;
+  return `${fence}\n${body}\n${fence}`;
 }
 
 function containingFrames(
@@ -95,8 +129,13 @@ function parentFrame(
   return smallestFrame(parents);
 }
 
-function emitNode(id: string, card: Card, placed: boolean): string {
-  const caption = escapeMermaid(nodeCaption(card, placed));
+function emitNode(
+  id: string,
+  card: Card,
+  placed: boolean,
+  translate: Translate,
+): string {
+  const caption = escapeMermaid(nodeCaption(card, placed, translate));
   if (card.role === "thought" && placed) return `${id}(["${caption}"])`;
   return `${id}["${caption}"]`;
 }
@@ -109,6 +148,7 @@ function emitFrames(
   nodeIds: Map<string, string>,
   placedIds: Set<string>,
   indent: string,
+  translate: Translate,
 ): string[] {
   const children = frames.filter(
     (frame) => parentFrame(frame, frames)?.id === parentId,
@@ -117,11 +157,11 @@ function emitFrames(
   for (const frame of children) {
     const sid = frameIds.get(frame.id)!;
     lines.push(
-      `${indent}subgraph ${sid}["${escapeMermaid(frameCaption(frame))}"]`,
+      `${indent}subgraph ${sid}["${escapeMermaid(frameCaption(frame, translate))}"]`,
     );
     for (const card of cardsByFrame.get(frame.id) ?? []) {
       lines.push(
-        `${indent}  ${emitNode(nodeIds.get(card.id)!, card, placedIds.has(card.id))}`,
+        `${indent}  ${emitNode(nodeIds.get(card.id)!, card, placedIds.has(card.id), translate)}`,
       );
     }
     lines.push(
@@ -133,6 +173,7 @@ function emitFrames(
         nodeIds,
         placedIds,
         `${indent}  `,
+        translate,
       ),
     );
     lines.push(`${indent}end`);
@@ -140,12 +181,17 @@ function emitFrames(
   return lines;
 }
 
-function emitEdge(link: Link, fromId: string, toId: string): string {
+function emitEdge(
+  link: Link,
+  fromId: string,
+  toId: string,
+  translate: Translate,
+): string {
   const label = link.label?.trim() ?? "";
   if (link.kind === "contradicts") {
     const text = label
-      ? `${t("inspector.link.kind.contradicts")}: ${label}`
-      : t("inspector.link.kind.contradicts");
+      ? `${translate("inspector.link.kind.contradicts")}: ${label}`
+      : translate("inspector.link.kind.contradicts");
     return `  ${fromId} -. "${escapeMermaid(text)}" .-> ${toId}`;
   }
   if (label) return `  ${fromId} -->|"${escapeMermaid(label)}"| ${toId}`;
@@ -157,6 +203,7 @@ function boardFlowchart(
   board: Board | undefined,
   diagramCards: Card[],
   placedIds: Set<string>,
+  translate: Translate,
 ): string {
   const nodeIds = new Map<string, string>();
   diagramCards.forEach((card, index) => {
@@ -191,19 +238,20 @@ function boardFlowchart(
       nodeIds,
       placedIds,
       "  ",
+      translate,
     ),
   );
   for (const card of diagramCards) {
     if (framed.has(card.id)) continue;
     lines.push(
-      `  ${emitNode(nodeIds.get(card.id)!, card, placedIds.has(card.id))}`,
+      `  ${emitNode(nodeIds.get(card.id)!, card, placedIds.has(card.id), translate)}`,
     );
   }
   for (const link of project.links) {
     const fromId = nodeIds.get(link.from);
     const toId = nodeIds.get(link.to);
     if (!fromId || !toId) continue;
-    lines.push(emitEdge(link, fromId, toId));
+    lines.push(emitEdge(link, fromId, toId, translate));
   }
   return lines.join("\n");
 }
@@ -212,24 +260,31 @@ function cardSection(
   card: Card,
   placed: boolean,
   byId: Map<string, Card>,
+  translate: Translate,
 ): string {
-  const lines = [`### ${oneLine(nodeCaption(card, placed))}`];
+  const lines = [
+    `### ${escapeMarkdownValue(nodeCaption(card, placed, translate))}`,
+  ];
   if (hasStoryWhen(card)) {
     lines.push(
-      `- ${t("export.markdown.storyWhen")}: ${oneLine(formatStoryWhenLabel(card))}`,
+      `- ${translate("stream.storyWhen.label")}: ${escapeMarkdownValue(formatStoryWhenLabel(card))}`,
     );
   }
   if (card.tags?.length) {
     lines.push(
-      `- ${t("export.markdown.tags")}: ${card.tags.map(oneLine).join("、")}`,
+      `- ${translate("export.markdown.tags")}: ${card.tags.map(escapeMarkdownValue).join(translate("export.markdown.tagSeparator"))}`,
     );
   }
   if (card.url?.trim()) {
-    lines.push(`- ${t("export.markdown.url")}: ${oneLine(card.url.trim())}`);
+    lines.push(
+      `- ${translate("export.markdown.url")}: ${escapeMarkdownValue(card.url.trim())}`,
+    );
   }
   const viaTitle = card.foundVia ? byId.get(card.foundVia)?.title : undefined;
   if (viaTitle) {
-    lines.push(`- ${t("export.markdown.foundVia")}: ${oneLine(viaTitle)}`);
+    lines.push(
+      `- ${translate("export.markdown.foundVia")}: ${escapeMarkdownValue(viaTitle)}`,
+    );
   }
   const body = card.body?.trim();
   if (body) {
@@ -280,7 +335,10 @@ function cardsForBoard(
 }
 
 /** AI-oriented Markdown snapshot. Does not include images or board coordinates. */
-export function projectToMarkdown(project: Project): string {
+export function projectToMarkdown(
+  project: Project,
+  translate: Translate = t,
+): string {
   const boards = project.boards ?? [];
   const placedIds = new Set(
     project.cards
@@ -290,16 +348,16 @@ export function projectToMarkdown(project: Project): string {
   const unplaced = project.cards.filter((card) => !placedIds.has(card.id));
   const byId = new Map(project.cards.map((card) => [card.id, card]));
   const parts = [
-    `# ${oneLine(project.name)}`,
+    `# ${escapeMarkdownValue(project.name)}`,
     "",
-    `## ${t("export.markdown.connections")}`,
+    `## ${translate("export.markdown.connections")}`,
     "",
   ];
 
   if (boards.length === 0) {
     parts.push(
       mermaidFence(
-        boardFlowchart(project, undefined, project.cards, placedIds),
+        boardFlowchart(project, undefined, project.cards, placedIds, translate),
       ),
     );
   } else if (boards.length === 1) {
@@ -310,12 +368,13 @@ export function projectToMarkdown(project: Project): string {
           boards[0],
           cardsForBoard(project, boards[0]!, unplaced, true),
           placedIds,
+          translate,
         ),
       ),
     );
   } else {
     boards.forEach((board, index) => {
-      parts.push(`### ${oneLine(board.name)}`, "");
+      parts.push(`### ${escapeMarkdownValue(board.name)}`, "");
       parts.push(
         mermaidFence(
           boardFlowchart(
@@ -323,6 +382,7 @@ export function projectToMarkdown(project: Project): string {
             board,
             cardsForBoard(project, board, unplaced, index === 0),
             placedIds,
+            translate,
           ),
         ),
         "",
@@ -330,7 +390,7 @@ export function projectToMarkdown(project: Project): string {
     });
   }
 
-  parts.push("", `## ${t("export.markdown.cards")}`, "");
+  parts.push("", `## ${translate("export.markdown.cards")}`, "");
   const placedFindings = project.cards.filter(
     (card) => placedIds.has(card.id) && card.role !== "thought",
   );
@@ -338,8 +398,8 @@ export function projectToMarkdown(project: Project): string {
     (card) => placedIds.has(card.id) && card.role === "thought",
   );
   for (const card of [...placedFindings, ...placedThoughts, ...unplaced]) {
-    parts.push(cardSection(card, placedIds.has(card.id), byId), "");
+    parts.push(cardSection(card, placedIds.has(card.id), byId, translate), "");
   }
-  parts.push(t("export.markdown.noImages"), "");
+  parts.push(translate("export.markdown.noImages"), "");
   return parts.join("\n");
 }

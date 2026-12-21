@@ -178,7 +178,9 @@ test("markdown export menu works and mermaid parses", async ({ page }) => {
     const markdown = fs.readFileSync(mdPath, "utf8");
     expect(markdown).toMatch(/^# 灯台の声・調査ボード/m);
     expect(markdown).toContain("要検討: 日付が合わない");
+    expect(markdown).toContain("発見元:");
     expect(markdown).toContain("画像は含みません。");
+    expect(markdown).toContain("未配置（発見）:");
     expect(download.suggestedFilename()).toMatch(/\.md$/);
 
     const mermaid = markdown.split("```mermaid\n")[1]?.split("\n```")[0];
