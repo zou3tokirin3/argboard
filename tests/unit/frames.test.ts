@@ -11,6 +11,7 @@ import {
   createFrame,
   parseProjectJson,
 } from "../../ui/project.ts";
+import { placeFrameColorPick } from "../../ui/frame-color.ts";
 import {
   applyOp,
   diffOps,
@@ -177,4 +178,30 @@ test("server keeps the last color when an older screen omits it", () => {
     "sand",
   );
   assert.equal(keepFrameColor(omitted, { ...previous, v: null }).v.color, undefined);
+});
+
+test("color picks stay off the label and inside the canvas", () => {
+  const pick = { width: 188, height: 44 };
+  const canvas = { width: 412, height: 700 };
+  const right = placeFrameColorPick({
+    label: { x: 280, y: 80, width: 48, height: 22 },
+    pick,
+    canvas,
+  });
+  assert.equal(right.x + pick.width <= canvas.width - 4, true);
+  assert.equal(right.x >= 4, true);
+  const top = placeFrameColorPick({
+    label: { x: 40, y: 8, width: 48, height: 22 },
+    pick,
+    canvas,
+  });
+  assert.equal(top.y >= 4, true);
+  assert.equal(top.y + pick.height <= canvas.height - 4, true);
+  const tap = { x: 40, y: 8, width: 48, height: 22 };
+  const overlap =
+    top.x < tap.x + tap.width &&
+    top.x + pick.width > tap.x &&
+    top.y < tap.y + tap.height &&
+    top.y + pick.height > tap.y;
+  assert.equal(overlap, false);
 });
