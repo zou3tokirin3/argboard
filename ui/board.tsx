@@ -6,6 +6,7 @@ import {
   type Corner,
   editingFrameId,
   FrameBands,
+  FrameDeleteBar,
   FrameHandles,
   FrameLabels,
   FrameLayer,
@@ -278,7 +279,9 @@ function shiftClearOfFrameLabels(
     bottom: rect.bottom - current.y,
   };
   const labels = [
-    ...canvas.querySelectorAll(".frame-label, .frame-color-pick"),
+    ...canvas.querySelectorAll(
+      ".frame-label, .frame-color-pick, .board__frame-delete",
+    ),
   ].map((node) => node.getBoundingClientRect());
   if (labels.every((label) => !overlapsRect(base, label))) return NO_SHIFT;
   const candidates = labels.flatMap((label) => [
@@ -367,7 +370,9 @@ function placeFocusBar(
     ),
   ].map((node) => node.getBoundingClientRect());
   const labels = [
-    ...canvas.querySelectorAll(".frame-label, .frame-color-pick"),
+    ...canvas.querySelectorAll(
+      ".frame-label, .frame-color-pick, .board__frame-delete",
+    ),
   ].map((node) => node.getBoundingClientRect());
   const fits = (shift: Shift, avoidLabels: boolean) => {
     const bar = movedRectXY(base, shift);
@@ -1465,11 +1470,21 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     return null;
   }
 
+  /** 枠の上端より下から始まるカードだけ、題名の下でもカード操作を優先する。 */
+  function cardStartsInsideFrame(cardId: string, frameId: string) {
+    const current = viewProject.value;
+    const board = primaryBoard(current);
+    const frame = board?.frames?.find((item) => item.id === frameId);
+    const position = board?.positions[cardId];
+    if (!frame || !position) return false;
+    return position.y >= frame.y - 0.5;
+  }
+
   function onFrameLabelPointerDown(event: PointerEvent, frameId: string) {
     const current = project.value;
     if (event.button !== 0 || isReplaying.value || !current) return;
     const card = cardUnderPointer(event);
-    if (card) {
+    if (card && cardStartsInsideFrame(card.cardId, frameId)) {
       if (card.adhesive) onAdhesivePointerDown(event, card.cardId);
       else onPaperPointerDown(event, card.cardId);
       return;
@@ -2023,7 +2038,10 @@ export function BoardView() {
           if (!target.closest(".board__link-float")) {
             labelEditor.value = null;
           }
-          if (!target.closest(".board__frame-field")) {
+          if (
+            !target.closest(".board__frame-field") &&
+            !target.closest(".board__frame-delete")
+          ) {
             editingFrameId.value = null;
           }
           if (target.closest(".board__show-all")) return;
@@ -2063,10 +2081,11 @@ export function BoardView() {
             frame={editingFrame}
             style={{
               left: `${viewport.x + editingFrame.x * viewport.zoom}px`,
-              top: `${viewport.y + editingFrame.y * viewport.zoom}px`,
+              top: `${Math.max(0, viewport.y + editingFrame.y * viewport.zoom)}px`,
             }}
           />
         ) : null}
+        <FrameDeleteBar frames={frames} />
         {hidePhoneChrome ? null : (
           <LinkLabelFloat
             links={visibleLinks}
