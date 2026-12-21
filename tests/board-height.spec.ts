@@ -266,7 +266,7 @@ for (const screen of landscapes) {
         expect(selected.inspector!.bottom).toBeLessThanOrEqual(
           selected.viewport.height + 1,
         );
-        expect(selected.captureInput!.visibleHeight).toBeGreaterThanOrEqual(24);
+        expect(selected.captureInput).toBeNull();
       },
       { keepTip: true },
     );

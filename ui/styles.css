@@ -4243,7 +4243,11 @@
       width: 100%;
       max-width: 100%;
       max-height: min(52%, calc(100% - 120px));
-      overflow: visible;
+      overflow: hidden;
+    }
+    .contemplate-main > .right-panel-b.is-phone-inspector,
+    .contemplate-main > .right-panel-b.is-phone-staging {
+      max-height: min(58%, calc(100% - 96px));
     }
     .right-panel-b {
       flex-direction: column;
@@ -4273,14 +4277,16 @@
       display: none;
     }
     .phone-inspector {
-      position: fixed;
-      left: 0;
-      right: 0;
+      position: relative;
+      left: auto;
+      right: auto;
       top: auto;
-      bottom: 72px;
-      z-index: 30;
+      bottom: auto;
+      z-index: auto;
+      width: 100%;
       height: min(46vh, 320px);
       max-height: min(46vh, 320px);
+      box-shadow: none;
     }
     .phone-inspector .inspector {
       flex: 1 1 auto;
@@ -4307,9 +4313,14 @@
   /* 低い横向きでも P2 のまま、ボードの下に1行の記録欄を置く */
   @media (max-width: 800px) and (max-height: 500px) {
     .phone-inspector {
-      bottom: 56px;
       height: 140px;
       max-height: 140px;
+    }
+    .contemplate-main > .right-panel-b.is-phone-inspector {
+      max-height: 148px;
+    }
+    .contemplate-main > .right-panel-b.is-phone-staging {
+      max-height: min(46%, calc(100% - 80px));
     }
     .contemplate-main,
     .contemplate-main.is-chrono-open {
@@ -4329,7 +4340,7 @@
       max-height: min(52%, calc(100% - 120px));
       height: auto;
       align-self: stretch;
-      overflow: visible;
+      overflow: hidden;
       border-top: 1px solid var(--line-strong);
       border-left: 0;
     }

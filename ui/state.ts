@@ -160,6 +160,8 @@ export const selectedLinkId = signal<string | null>(null);
 export const selectedFrameId = signal<string | null>(null);
 /** 狭い画面でカード編集欄が出ている。選択カードが欄に隠れないよう盤面をずらす。 */
 export const phoneInspectorVisible = signal(false);
+/** プロジェクトメニューが開いている。狭い画面では他の操作を隠す。 */
+export const projectMenuVisible = signal(false);
 
 /** Replace card selection; primary = last id. Clears link selection. */
 export function setSelectedCards(ids: readonly string[]): void {

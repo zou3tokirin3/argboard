@@ -42,6 +42,7 @@ import {
   pickAndImportProject,
   placeCardOnBoard,
   project,
+  projectMenuVisible,
   projectName,
   projectSummaries,
   refreshProjectSummaries,
@@ -294,6 +295,13 @@ function TopBar() {
   const [projectRename, setProjectRename] = useState("");
   const renameSource = projectName.value;
   const renameProjectId = activeProjectId.value;
+
+  useEffect(() => {
+    projectMenuVisible.value = projectMenuOpen;
+    return () => {
+      projectMenuVisible.value = false;
+    };
+  }, [projectMenuOpen]);
 
   useEffect(() => {
     setProjectRename((prev) => (prev === renameSource ? prev : renameSource));
@@ -674,8 +682,15 @@ function RightPanelB() {
   const hasSelection = !!(selectedCardId.value || selectedLinkId.value);
   const logOpen = panelPhase.value !== "closed";
   const [phoneInspectorReady, setPhoneInspectorReady] = useState(false);
+  const staging = !!exploreImageDraft.value;
+  const menuOpen = projectMenuVisible.value;
   const phoneInspectorShown =
-    narrow && hasSelection && phoneInspectorReady && !logOpen;
+    narrow &&
+    hasSelection &&
+    phoneInspectorReady &&
+    !logOpen &&
+    !menuOpen &&
+    !staging;
 
   useEffect(() => {
     phoneInspectorVisible.value = phoneInspectorShown;
@@ -713,7 +728,11 @@ function RightPanelB() {
   }, [narrow, hasSelection, logOpen]);
 
   return (
-    <div class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}`}>
+    <div
+      class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}${
+        phoneInspectorShown ? " is-phone-inspector" : ""
+      }${narrow && staging ? " is-phone-staging" : ""}`}
+    >
       {narrow ? null : (
         <button
           type="button"
@@ -726,7 +745,7 @@ function RightPanelB() {
           {isOpen ? "»" : "«"}
         </button>
       )}
-      {isOpen && (
+      {isOpen && (!narrow || !phoneInspectorShown) ? (
         <div class="right-panel-b__content">
           {hasSelection && !narrow ? (
             <>
@@ -748,7 +767,7 @@ function RightPanelB() {
             </div>
           )}
         </div>
-      )}
+      ) : null}
       {phoneInspectorShown ? (
         <div class="phone-inspector" data-testid="phone-inspector">
           <button

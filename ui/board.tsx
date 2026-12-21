@@ -52,6 +52,7 @@ import {
   focusHops,
   focusOrigin,
   isReplaying,
+  laneView,
   moveCardsOnBoardLocal,
   moveFrameLocal,
   openStoryChrono,
@@ -59,6 +60,7 @@ import {
   phoneInspectorVisible,
   placeCardOnBoard,
   project,
+  projectMenuVisible,
   replayIndex,
   replayStepList,
   revealCardId,
@@ -297,6 +299,167 @@ function shiftClearOfFrameLabels(
     canvasRect.bottom - LABEL_CLEAR - base.bottom,
   );
   return { x: 0, y: dy };
+}
+
+function movedRectXY(
+  base: { left: number; right: number; top: number; bottom: number },
+  shift: Shift,
+) {
+  return {
+    left: base.left + shift.x,
+    right: base.right + shift.x,
+    top: base.top + shift.y,
+    bottom: base.bottom + shift.y,
+  };
+}
+
+function coversCardCenter(
+  bar: { left: number; right: number; top: number; bottom: number },
+  card: DOMRect,
+) {
+  const cx = (card.left + card.right) / 2;
+  const cy = (card.top + card.bottom) / 2;
+  return cx >= bar.left && cx <= bar.right && cy >= bar.top && cy <= bar.bottom;
+}
+
+function clampShiftToCanvas(
+  base: { left: number; right: number; top: number; bottom: number },
+  canvasRect: DOMRect,
+  shift: Shift,
+  pad: number,
+): Shift {
+  let x = shift.x;
+  let y = shift.y;
+  const box = () => movedRectXY(base, { x, y });
+  let next = box();
+  if (next.top < canvasRect.top + pad) y += canvasRect.top + pad - next.top;
+  next = box();
+  if (next.bottom > canvasRect.bottom - pad) {
+    y += canvasRect.bottom - pad - next.bottom;
+  }
+  next = box();
+  if (next.left < canvasRect.left + pad) x += canvasRect.left + pad - next.left;
+  next = box();
+  if (next.right > canvasRect.right - pad) {
+    x += canvasRect.right - pad - next.right;
+  }
+  return { x, y };
+}
+
+/** 選択バーを盤面の内側に置き、選んだカードの中心を覆わない。 */
+function placeFocusBar(
+  canvas: HTMLElement,
+  el: HTMLElement,
+  current: Shift,
+): Shift {
+  const canvasRect = canvas.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  const base = {
+    left: rect.left - current.x,
+    right: rect.right - current.x,
+    top: rect.top - current.y,
+    bottom: rect.bottom - current.y,
+  };
+  const pad = 4;
+  const selected = [
+    ...canvas.querySelectorAll<HTMLElement>(
+      '[data-testid="board-node"].is-selected',
+    ),
+  ].map((node) => node.getBoundingClientRect());
+  const labels = [
+    ...canvas.querySelectorAll(".frame-label, .frame-color-pick"),
+  ].map((node) => node.getBoundingClientRect());
+  const fits = (shift: Shift, avoidLabels: boolean) => {
+    const bar = movedRectXY(base, shift);
+    if (bar.top < canvasRect.top + pad - 0.5) return false;
+    if (bar.bottom > canvasRect.bottom - pad + 0.5) return false;
+    if (bar.left < canvasRect.left + pad - 0.5) return false;
+    if (bar.right > canvasRect.right - pad + 0.5) return false;
+    if (selected.some((card) => overlapsRect(bar, card))) return false;
+    if (avoidLabels && labels.some((label) => overlapsRect(bar, label))) {
+      return false;
+    }
+    return true;
+  };
+  const candidates: Shift[] = [{ x: 0, y: 0 }];
+  for (const label of labels) {
+    candidates.push({ x: 0, y: label.top - LABEL_CLEAR - base.bottom });
+    candidates.push({ x: 0, y: label.bottom + LABEL_CLEAR - base.top });
+  }
+  if (selected.length > 0) {
+    const highest = Math.min(...selected.map((card) => card.top));
+    const lowest = Math.max(...selected.map((card) => card.bottom));
+    const leftmost = Math.min(...selected.map((card) => card.left));
+    const rightmost = Math.max(...selected.map((card) => card.right));
+    candidates.push({ x: 0, y: lowest + pad - base.top });
+    candidates.push({ x: 0, y: highest - pad - base.bottom });
+    candidates.push({ x: rightmost + pad - base.left, y: 0 });
+    candidates.push({ x: leftmost - pad - base.right, y: 0 });
+    candidates.push({
+      x: rightmost + pad - base.left,
+      y: highest - base.top,
+    });
+    candidates.push({
+      x: leftmost - pad - base.right,
+      y: highest - base.top,
+    });
+    candidates.push({
+      x: rightmost + pad - base.left,
+      y: lowest + pad - base.top,
+    });
+    candidates.push({
+      x: leftmost - pad - base.right,
+      y: lowest + pad - base.top,
+    });
+  }
+  const ranked = candidates
+    .map((shift) => clampShiftToCanvas(base, canvasRect, shift, pad))
+    .filter(
+      (shift, index, list) =>
+        list.findIndex((item) => item.x === shift.x && item.y === shift.y) ===
+        index,
+    )
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || a.y - b.y);
+  const clear = ranked.find((shift) => fits(shift, true));
+  if (clear) return clear;
+  const inside = ranked.find((shift) => fits(shift, false));
+  if (inside) return inside;
+  const loose = ranked.find((shift) => {
+    const bar = movedRectXY(base, shift);
+    if (bar.top < canvasRect.top + pad - 0.5) return false;
+    if (bar.bottom > canvasRect.bottom - pad + 0.5) return false;
+    if (bar.left < canvasRect.left + pad - 0.5) return false;
+    if (bar.right > canvasRect.right - pad + 0.5) return false;
+    return !selected.some((card) => coversCardCenter(bar, card));
+  });
+  if (loose) return loose;
+  return clampShiftToCanvas(base, canvasRect, { x: 0, y: 0 }, pad);
+}
+
+function usePlaceFocusBar(
+  canvasRef: { current: HTMLDivElement | null },
+  active: boolean,
+  stamp: string,
+): Shift {
+  const [shift, setShift] = useState<Shift>(NO_SHIFT);
+  useLayoutEffect(() => {
+    if (!active) {
+      setShift((current) =>
+        current.x === 0 && current.y === 0 ? current : NO_SHIFT,
+      );
+      return;
+    }
+    const canvas = canvasRef.current;
+    const el = canvas?.querySelector<HTMLElement>(
+      '[data-testid="board-focus"]',
+    );
+    if (!canvas || !el) return;
+    const next = placeFocusBar(canvas, el, shift);
+    setShift((current) =>
+      current.x === next.x && current.y === next.y ? current : next,
+    );
+  }, [active, stamp, shift, canvasRef]);
+  return shift;
 }
 
 function useShiftClearOfLabels(
@@ -1022,9 +1185,8 @@ function FocusFloat(props: {
     onFrame,
     tapPending,
   } = props;
-  const shift = useShiftClearOfLabels(
+  const shift = usePlaceFocusBar(
     canvasRef,
-    '[data-testid="board-focus"]',
     true,
     `${stamp}:${style.left}:${style.top}:${cardFocusActive}:${onFrame ? "frame" : "plain"}`,
   );
@@ -1713,32 +1875,51 @@ export function BoardView() {
   }, []);
 
   useEffect(() => {
-    if (!narrow || !phoneInspectorVisible.value) return;
-    if (selectedCardIds.value.length === 0) return;
+    if (!narrow || selectedCardIds.value.length === 0) return;
     if (panelPhase.value !== "closed") return;
     const canvas = canvasRef.current;
-    const inspector = document.querySelector("[data-testid='phone-inspector']");
-    if (!canvas || !inspector) return;
-    const canvasBox = canvas.getBoundingClientRect();
-    const inspectorBox = inspector.getBoundingClientRect();
-    if (inspectorBox.top >= canvasBox.bottom - 1) return;
-    let lowest = canvasBox.top;
-    let highest = canvasBox.bottom;
-    for (const id of selectedCardIds.value) {
-      const node = canvas.querySelector(
-        `[data-testid="board-node"][data-card-id="${id}"]`,
-      );
-      if (!node) continue;
-      const box = node.getBoundingClientRect();
-      lowest = Math.max(lowest, box.bottom);
-      highest = Math.min(highest, box.top);
-    }
-    const limit = inspectorBox.top - 8;
-    if (lowest <= limit) return;
-    const pan = Math.min(lowest - limit, Math.max(0, highest - canvasBox.top));
-    if (pan <= 0) return;
-    const vp = defaultViewport(primaryBoard(viewProject.value)?.viewport);
-    setBoardViewportLocal({ ...vp, y: vp.y - pan });
+    if (!canvas) return;
+    const fit = () => {
+      const canvasBox = canvas.getBoundingClientRect();
+      let top = Number.POSITIVE_INFINITY;
+      let bottom = Number.NEGATIVE_INFINITY;
+      let lastBox: DOMRect | null = null;
+      const ids = selectedCardIds.value;
+      for (const id of ids) {
+        const node = canvas.querySelector(
+          `[data-testid="board-node"][data-card-id="${id}"]`,
+        );
+        if (!node) continue;
+        const box = node.getBoundingClientRect();
+        top = Math.min(top, box.top);
+        bottom = Math.max(bottom, box.bottom);
+        lastBox = box;
+      }
+      if (!Number.isFinite(top) || !lastBox) return;
+      let dy = 0;
+      if (bottom > canvasBox.bottom - 8) dy = canvasBox.bottom - 8 - bottom;
+      if (top + dy < canvasBox.top + 4) dy = canvasBox.top + 4 - top;
+      let dx = 0;
+      if (lastBox.width <= canvasBox.width - 8) {
+        if (lastBox.right > canvasBox.right - 8) {
+          dx = canvasBox.right - 8 - lastBox.right;
+        }
+        if (lastBox.left + dx < canvasBox.left + 4) {
+          dx = canvasBox.left + 4 - lastBox.left;
+        }
+      } else {
+        dx =
+          (canvasBox.left + canvasBox.right) / 2 -
+          (lastBox.left + lastBox.right) / 2;
+      }
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      const vp = defaultViewport(primaryBoard(viewProject.value)?.viewport);
+      setBoardViewportLocal({ ...vp, x: vp.x + dx, y: vp.y + dy });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(canvas);
+    return () => observer.disconnect();
   }, [
     narrow,
     selectedCardIds.value.join(","),
@@ -1754,7 +1935,8 @@ export function BoardView() {
   // 枠の履歴は残さないので、再生中は出さない。
   const frames = replaying ? [] : (board.frames ?? []);
   const logOpen = panelPhase.value !== "closed";
-  const hidePhoneChrome = narrow && logOpen;
+  const hidePhoneChrome = narrow && (logOpen || projectMenuVisible.value);
+  const hideFocusBar = hidePhoneChrome || (narrow && laneView.value.open);
   const editingFrame = narrow
     ? undefined
     : frames.find((frame) => frame.id === editingFrameId.value);
@@ -1854,7 +2036,7 @@ export function BoardView() {
         onDragOver={onDragOver}
         onDrop={onDrop}
       >
-        {focusBarStyle && barAnchorId ? (
+        {focusBarStyle && barAnchorId && !hideFocusBar ? (
           <FocusFloat
             style={focusBarStyle}
             canvasRef={canvasRef}
@@ -1885,18 +2067,20 @@ export function BoardView() {
             }}
           />
         ) : null}
-        <LinkLabelFloat
-          links={visibleLinks}
-          geometries={geometries}
-          viewport={viewport}
-          canvasRef={canvasRef}
-          stamp={`${viewport.x}:${viewport.y}:${viewport.zoom}:${frames
-            .map(
-              (frame) =>
-                `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}`,
-            )
-            .join(",")}`}
-        />
+        {hidePhoneChrome ? null : (
+          <LinkLabelFloat
+            links={visibleLinks}
+            geometries={geometries}
+            viewport={viewport}
+            canvasRef={canvasRef}
+            stamp={`${viewport.x}:${viewport.y}:${viewport.zoom}:${frames
+              .map(
+                (frame) =>
+                  `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}`,
+              )
+              .join(",")}`}
+          />
+        )}
         {boardFilterSync.value ? (
           <div
             class="board__filter-badge"
