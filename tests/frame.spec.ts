@@ -1121,6 +1121,143 @@ test("delete bar asks before removing a frame and cancel keeps it", async ({
   }
 });
 
+async function pressDeleteTwice(page: Page, tap: boolean, xRatio: number) {
+  const delBox = await box(page, '[data-testid="frame-delete"]');
+  const x = delBox.x + delBox.width * xRatio;
+  const y = delBox.y + delBox.height / 2;
+  if (tap) {
+    await page.touchscreen.tap(x, y);
+    await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
+    const yes = await box(page, '[data-testid="frame-delete-yes"]');
+    expect(
+      x >= yes.x && x <= yes.x + yes.width && y >= yes.y && y <= yes.y + yes.height,
+    ).toBe(false);
+    await page.touchscreen.tap(x, y);
+  } else {
+    await page.mouse.click(x, y);
+    await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
+    const yes = await box(page, '[data-testid="frame-delete-yes"]');
+    expect(
+      x >= yes.x && x <= yes.x + yes.width && y >= yes.y && y <= yes.y + yes.height,
+    ).toBe(false);
+    await page.mouse.click(x, y);
+  }
+  await expect(page.getByTestId("frame")).toHaveCount(1);
+}
+
+async function resetDeleteBar(page: Page, tap: boolean) {
+  const cancel = page.getByTestId("frame-delete-no");
+  if ((await cancel.count()) > 0) {
+    if (tap) await cancel.tap();
+    else await cancel.click();
+  }
+  if ((await page.getByTestId("frame-delete").count()) === 0) {
+    await page.getByTestId("frame-label").click();
+  }
+  await expect(page.getByTestId("frame-delete")).toBeVisible();
+}
+
+async function assertSecondPressKeepsFrame(page: Page, tap: boolean) {
+  await page.getByTestId("frame-label").click();
+  await expect(page.getByTestId("frame-delete")).toBeVisible();
+  await pressDeleteTwice(page, tap, 0.5);
+  await resetDeleteBar(page, tap);
+  await pressDeleteTwice(page, tap, 0.9);
+  await expect(page.getByTestId("frame")).toHaveCount(1);
+}
+
+test("second press on the delete bar does not remove the frame", async ({
+  browser,
+}) => {
+  await withFramePage(
+    browser,
+    { viewport: { width: 1400, height: 900 } },
+    async (page) => {
+      const ids = await seedPair(page, [
+        { x: 100, y: 80 },
+        { x: 400, y: 80 },
+      ]);
+      await makeNamedFrame(page, ids, "二重");
+      await assertSecondPressKeepsFrame(page, false);
+    },
+  );
+
+  await withFramePage(
+    browser,
+    { viewport: { width: 1400, height: 900 } },
+    async (page, origin) => {
+      await page.goto(`${origin}/?test=1&lang=en`);
+      await waitForReady(page);
+      const ids = await seedPair(page, [
+        { x: 100, y: 80 },
+        { x: 400, y: 80 },
+      ]);
+      await makeNamedFrame(page, ids, "Twice");
+      await assertSecondPressKeepsFrame(page, false);
+    },
+  );
+
+  await withFramePage(
+    browser,
+    { viewport: { width: 1024, height: 768 }, hasTouch: true },
+    async (page) => {
+      const ids = await seedPair(page, [
+        { x: 100, y: 140 },
+        { x: 360, y: 140 },
+      ]);
+      await makeNamedFrame(page, ids, "二重タッチ");
+      await assertSecondPressKeepsFrame(page, true);
+    },
+  );
+
+  await withFramePage(
+    browser,
+    { viewport: { width: 1024, height: 768 }, hasTouch: true },
+    async (page, origin) => {
+      await page.goto(`${origin}/?test=1&lang=en`);
+      await waitForReady(page);
+      const ids = await seedPair(page, [
+        { x: 100, y: 140 },
+        { x: 360, y: 140 },
+      ]);
+      await makeNamedFrame(page, ids, "Twice");
+      await assertSecondPressKeepsFrame(page, true);
+    },
+  );
+
+  const wk = await webkit.launch();
+  try {
+    await withFramePage(
+      wk,
+      { viewport: { width: 1400, height: 900 } },
+      async (page) => {
+        const ids = await seedPair(page, [
+          { x: 100, y: 80 },
+          { x: 400, y: 80 },
+        ]);
+        await makeNamedFrame(page, ids, "二重");
+        await assertSecondPressKeepsFrame(page, false);
+      },
+    );
+    await withFramePage(
+      wk,
+      { viewport: { width: 1024, height: 768 }, hasTouch: true },
+      async (page, origin) => {
+        await page.goto(`${origin}/?test=1&lang=en`);
+        await waitForReady(page);
+        const ids = await seedPair(page, [
+          { x: 100, y: 140 },
+          { x: 360, y: 140 },
+        ]);
+        await makeNamedFrame(page, ids, "Twice");
+        await assertSecondPressKeepsFrame(page, true);
+      },
+    );
+  } finally {
+    await wk.close();
+  }
+});
+
 test("English delete bar stays clear of the legend", async ({ page }) => {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;

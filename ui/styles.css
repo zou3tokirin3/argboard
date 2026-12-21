@@ -2981,11 +2981,18 @@
     left: 50%;
     bottom: 12px;
     z-index: 6;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
     transform: translateX(-50%);
     pointer-events: auto;
   }
   .board__canvas:has(.board__frame-delete) .board__legend {
     bottom: 52px;
+  }
+  .board__canvas:has(.frame-delete-confirm) .board__legend {
+    bottom: 96px;
   }
   .frame-delete-confirm {
     display: flex;
@@ -3018,6 +3025,7 @@
     color: var(--danger);
   }
   .frame-delete-cancel {
+    min-width: 72px;
     border: 1px solid var(--line-strong);
     color: var(--ink);
   }
@@ -4108,6 +4116,9 @@
     }
     .board__canvas:has(.board__frame-delete) .board__legend {
       bottom: 68px;
+    }
+    .board__canvas:has(.frame-delete-confirm) .board__legend {
+      bottom: 120px;
     }
     .frame-delete,
     .frame-delete-cancel {

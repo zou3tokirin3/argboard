@@ -272,26 +272,28 @@ function FrameDeleteButton({ frameId }: { frameId: string }) {
   const [asking, setAsking] = useState(false);
   if (asking) {
     return (
-      <div
-        class="frame-delete-confirm"
-        data-testid="frame-delete-confirm"
-        role="group"
-        aria-label={t("board.frame.delete.confirm")}
-      >
-        <span>{t("board.frame.delete.confirm")}</span>
-        <button
-          type="button"
-          class="frame-delete"
-          data-testid="frame-delete-yes"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            if (event.button !== 0) return;
-            editingFrameId.value = null;
-            void deleteFrame(frameId);
-          }}
+      <>
+        <div
+          class="frame-delete-confirm"
+          data-testid="frame-delete-confirm"
+          role="group"
+          aria-label={t("board.frame.delete.confirm")}
         >
-          {t("board.frame.delete.yes")}
-        </button>
+          <span>{t("board.frame.delete.confirm")}</span>
+          <button
+            type="button"
+            class="frame-delete"
+            data-testid="frame-delete-yes"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              if (event.button !== 0) return;
+              editingFrameId.value = null;
+              void deleteFrame(frameId);
+            }}
+          >
+            {t("board.frame.delete.yes")}
+          </button>
+        </div>
         <button
           type="button"
           class="frame-delete-cancel"
@@ -304,7 +306,7 @@ function FrameDeleteButton({ frameId }: { frameId: string }) {
         >
           {t("board.frame.delete.no")}
         </button>
-      </div>
+      </>
     );
   }
   return (
