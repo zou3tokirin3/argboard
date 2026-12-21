@@ -266,7 +266,9 @@ function shiftClearOfFrameLabels(
     bottom: rect.bottom - current.y,
   };
   const labels = [
-    ...canvas.querySelectorAll(".frame-label, .frame-color-pick"),
+    ...canvas.querySelectorAll(
+      ".frame-label, .frame-color-pick, .frame-delete",
+    ),
   ].map((node) => node.getBoundingClientRect());
   if (labels.every((label) => !overlapsRect(base, label))) return NO_SHIFT;
   const candidates = labels.flatMap((label) => [
@@ -1673,7 +1675,10 @@ export function BoardView() {
           if (!target.closest(".board__link-float")) {
             labelEditor.value = null;
           }
-          if (!target.closest(".board__frame-field")) {
+          if (
+            !target.closest(".board__frame-field") &&
+            !target.closest(".frame-delete")
+          ) {
             editingFrameId.value = null;
           }
         }}

@@ -301,6 +301,7 @@ export const en = {
   "board.frame.untitled": "Frame",
   "board.frame.name.label": "Frame name",
   "board.frame.resize.label": "Resize frame",
+  "board.frame.delete": "Delete",
   "board.frame.color.label": "Frame color",
   "board.frame.color.sage": "Sage",
   "board.frame.color.sand": "Sand",

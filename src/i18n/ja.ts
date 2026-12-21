@@ -294,6 +294,7 @@ export const ja = {
   "board.frame.untitled": "枠",
   "board.frame.name.label": "枠の名前",
   "board.frame.resize.label": "枠の大きさを変える",
+  "board.frame.delete": "削除",
   "board.frame.color.label": "枠の色",
   "board.frame.color.sage": "若葉",
   "board.frame.color.sand": "砂",

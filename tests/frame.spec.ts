@@ -723,3 +723,114 @@ test("selection bar clears two nearby frame names", async ({ page }) => {
     server.kill();
   }
 });
+
+test("frame can be deleted from the name field, the delete button, and keys", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await waitForApp(page, origin);
+    const [a, b] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [await t.addCard("A"), await t.addCard("B")];
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 100, 160);
+      await t.placeCardOnBoard(ids[1]!, 400, 160);
+      return ids as string[];
+    });
+    const node = (id: string) =>
+      `[data-testid="board-node"][data-card-id="${id}"]`;
+    const selectPair = async () => {
+      await page
+        .getByTestId("board-canvas")
+        .click({ position: { x: 24, y: 24 } });
+      await page.locator(`${node(a!)} .board-node__paper`).click();
+      await page.locator(`${node(b!)} .board-node__paper`).click();
+      await page.getByTestId("frame-create").click();
+    };
+
+    await expect(page.locator(node(a!))).toBeVisible();
+    await selectPair();
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    const del = page.getByTestId("frame-delete");
+    await expect(del).toBeVisible();
+    const delBox = await box(page, '[data-testid="frame-delete"]');
+    expect(delBox.width).toBeGreaterThanOrEqual(44);
+    expect(delBox.height).toBeGreaterThanOrEqual(28);
+    const fieldBox = await box(page, '[data-testid="frame-name-field"]');
+    expect(overlaps(delBox, fieldBox)).toBe(false);
+    const delTop = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return el?.getAttribute("data-testid") ?? "";
+    }, middle(delBox));
+    expect(delTop).toBe("frame-delete");
+
+    await page.keyboard.type("消す前");
+    await page.keyboard.press("Backspace");
+    await expect(field).toHaveValue("消す");
+    await expect(page.getByTestId("frame")).toHaveCount(1);
+    await del.click();
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+    await expect(page.getByTestId("frame-delete")).toHaveCount(0);
+    let now = await state(page);
+    expect(now.cards).toHaveLength(2);
+    expect(now.boards[0]!.frames).toEqual([]);
+
+    await selectPair();
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("frame-label")).toBeVisible();
+    await page.getByTestId("frame-label").click();
+    await expect(del).toBeVisible();
+    const selectedDel = await box(page, '[data-testid="frame-delete"]');
+    const pickBox = await box(page, '[data-testid="frame-color-pick"]');
+    const labelBox = await box(page, '[data-testid="frame-label"]');
+    const handleBox = await box(page, '[data-testid="frame-handle-nw"]');
+    expect(overlaps(selectedDel, pickBox)).toBe(false);
+    expect(overlaps(selectedDel, labelBox)).toBe(false);
+    expect(overlaps(selectedDel, handleBox)).toBe(false);
+    await page.keyboard.press("Backspace");
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+    now = await state(page);
+    expect(now.cards).toHaveLength(2);
+
+    await selectPair();
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("frame-label").click();
+    await expect(page.getByTestId("frame-handle-se")).toBeVisible();
+    await page.keyboard.press("Delete");
+    await expect(page.getByTestId("frame")).toHaveCount(0);
+
+    await selectPair();
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.getByTestId("frame-label").click();
+    const face = await box(page, ".frame__face");
+    await page.mouse.click(face.x + 12, face.y + face.height - 24);
+    await expect(page.getByTestId("frame-handle-se")).toHaveCount(0);
+    await expect(page.getByTestId("frame-delete")).toHaveCount(0);
+    const url = page.url();
+    await page.keyboard.press("Backspace");
+    expect(page.url()).toBe(url);
+    await expect(page.getByTestId("frame")).toHaveCount(1);
+
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await page.keyboard.press("Backspace");
+    now = await state(page);
+    expect(now.cards).toHaveLength(1);
+    expect(now.boards[0]!.frames).toHaveLength(1);
+  } finally {
+    server.kill();
+  }
+});
