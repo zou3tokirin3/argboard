@@ -224,6 +224,17 @@ test("PC keeps frame editing and uses the title band colors", async ({
     await page.getByTestId("frame-label").first().click();
     await expect(page.getByTestId("frame-color-pick")).toBeVisible();
     await expect(page.getByTestId("frame-handle-se")).toBeVisible();
+    await expect(page.getByTestId("frame-delete")).toBeVisible();
+    const band = await page.locator(".frame--sage .frame__band").boundingBox();
+    const del = await page.getByTestId("frame-delete").boundingBox();
+    expect(band).not.toBeNull();
+    expect(del).not.toBeNull();
+    expect(
+      band!.x < del!.x + del!.width &&
+        band!.x + band!.width > del!.x &&
+        band!.y < del!.y + del!.height &&
+        band!.y + band!.height > del!.y,
+    ).toBe(false);
     await expect(page.getByTestId("board-show-all")).toHaveCount(0);
     const sage = await page
       .locator(".frame--sage .frame__band")
@@ -258,6 +269,7 @@ for (const screen of [
       );
       await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
       await expect(page.getByTestId("frame-handle-se")).toHaveCount(0);
+      await expect(page.getByTestId("frame-delete")).toHaveCount(0);
       await expect(page.getByTestId("board-show-all")).toBeVisible();
       await expect(page.getByTestId("side-open")).toBeVisible();
       await expect(page.getByTestId("project-menu-toggle")).toBeVisible();
@@ -272,6 +284,7 @@ for (const screen of [
       const afterTap = (await apiState(page)).boards[0]!.frames![0];
       expect(afterTap).toEqual(before);
       await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
+      await expect(page.getByTestId("frame-delete")).toHaveCount(0);
       await page.getByTestId("frame-label").first().dblclick();
       await expect(page.getByTestId("frame-name-field")).toHaveCount(0);
 

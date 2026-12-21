@@ -1038,6 +1038,7 @@ async function assertDeleteClear(page: Page) {
   const delBox = await box(page, '[data-testid="frame-delete"]');
   const others = [
     '[data-testid="frame-label"]',
+    ".frame__band",
     '[data-testid="frame-color-pick"]',
     '[data-testid="frame-handle-nw"]',
     '[data-testid="frame-handle-ne"]',
