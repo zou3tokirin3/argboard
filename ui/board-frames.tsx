@@ -15,6 +15,7 @@ import {
   placeFrameColorPick,
 } from "./frame-color.ts";
 import { isCommitEnter } from "./link-label-draft.ts";
+import { useNarrowScreen } from "./narrow-screen.ts";
 import {
   registerPendingEditFlusher,
   selectedFrameId,
@@ -36,7 +37,8 @@ export const editingFrameId = signal<string | null>(null);
 
 export type Corner = { left: boolean; top: boolean };
 /** 画面の上の寸法。拡大率で割って使う。 */
-const LABEL = { height: 22, gap: 12 };
+export const FRAME_BAND = 30;
+const LABEL = { height: FRAME_BAND, gap: 0 };
 const HANDLE = { hit: 22, face: 9 };
 
 type Rect = { x: number; y: number; width: number; height: number };
@@ -62,26 +64,50 @@ function orderFrames(frames: readonly Frame[]): Frame[] {
 }
 
 /** 枠の面は最奥のまま。名前はカードの上に置く。 */
-export function FrameLayer({ frames }: { frames: readonly Frame[] }) {
+export function FrameLayer({
+  frames,
+  zoom,
+  onFacePointerDown,
+}: {
+  frames: readonly Frame[];
+  zoom: number;
+  onFacePointerDown?: (event: PointerEvent, frameId: string) => void;
+}) {
   const ordered = orderFrames(frames);
+  const viewOnly = Boolean(onFacePointerDown);
   return (
     <g class="frames">
-      {ordered.map((frame) => (
-        <g
-          key={frame.id}
-          class={`frame frame--${frameColorOf(frame)} ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
-          data-testid="frame"
-          data-frame-id={frame.id}
-        >
-          <rect
-            class="frame__face"
-            x={frame.x}
-            y={frame.y}
-            width={frame.w}
-            height={frame.h}
-          />
-        </g>
-      ))}
+      {ordered.map((frame) => {
+        const band = Math.min(frame.h, FRAME_BAND / zoom);
+        return (
+          <g
+            key={frame.id}
+            class={`frame frame--${frameColorOf(frame)} ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
+            data-testid="frame"
+            data-frame-id={frame.id}
+          >
+            <rect
+              class="frame__face"
+              x={frame.x}
+              y={frame.y}
+              width={frame.w}
+              height={frame.h}
+              onPointerDown={
+                viewOnly
+                  ? (event) => onFacePointerDown?.(event, frame.id)
+                  : undefined
+              }
+            />
+            <rect
+              class="frame__band"
+              x={frame.x}
+              y={frame.y}
+              width={frame.w}
+              height={band}
+            />
+          </g>
+        );
+      })}
     </g>
   );
 }
@@ -101,6 +127,7 @@ export function FrameLabels({
   onLabelPointerDown: (event: PointerEvent, frameId: string) => void;
 }) {
   const ordered = orderFrames(frames);
+  const narrow = useNarrowScreen();
   const labelRefs = useRef(new Map<string, HTMLDivElement>());
   const [layout, setLayout] = useState<{
     canvas: { width: number; height: number };
@@ -141,7 +168,7 @@ export function FrameLabels({
     (selected
       ? {
           x: viewport.x + selected.x * zoom,
-          y: viewport.y + selected.y * zoom - (LABEL.height + LABEL.gap),
+          y: viewport.y + selected.y * zoom,
           width: Math.max(selected.w * zoom, 24),
           height: LABEL.height,
         }
@@ -166,7 +193,7 @@ export function FrameLabels({
             <foreignObject
               class="frame__label-box"
               x="0"
-              y={-(LABEL.height + LABEL.gap)}
+              y="0"
               width={Math.max(frame.w * zoom, 24)}
               height={LABEL.height}
             >
@@ -181,6 +208,7 @@ export function FrameLabels({
                 }}
                 onPointerDown={(event) => onLabelPointerDown(event, frame.id)}
                 onDblClick={() => {
+                  if (narrow) return;
                   editingFrameId.value = frame.id;
                 }}
               >
@@ -190,7 +218,7 @@ export function FrameLabels({
           </g>
         ),
       )}
-      {selected && pickAt && editingFrameId.value !== selected.id ? (
+      {!narrow && selected && pickAt && editingFrameId.value !== selected.id ? (
         <g
           class={`frame frame--${frameColorOf(selected)}`}
           transform={`translate(${selected.x} ${selected.y}) scale(${1 / zoom})`}
@@ -268,8 +296,9 @@ export function FrameHandles({
   zoom: number;
   onPointerDown: (event: PointerEvent, frameId: string, corner: Corner) => void;
 }) {
+  const narrow = useNarrowScreen();
   const frame = frames.find((item) => item.id === selectedFrameId.value);
-  if (!frame) return null;
+  if (narrow || !frame) return null;
   return (
     <>
       {CORNERS.map((corner) => (

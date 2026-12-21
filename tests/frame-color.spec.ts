@@ -1,9 +1,9 @@
 import * as cp from "node:child_process";
 import * as net from "node:net";
 import {
+  type Browser,
   devices,
   expect,
-  type Browser,
   type Page,
   test,
 } from "@playwright/test";
@@ -59,7 +59,12 @@ function overlaps(
   );
 }
 
-const middle = (b: { x: number; y: number; width: number; height: number }) => ({
+const middle = (b: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}) => ({
   x: b.x + b.width / 2,
   y: b.y + b.height / 2,
 });
@@ -237,9 +242,9 @@ async function openSeededFrame(page: Page, origin: string, frame: FrameSeed) {
 async function frameColor(page: Page) {
   return page.evaluate(
     () =>
-      (globalThis as unknown as { __argboardTest: TestApi }).__argboardTest
-        .getState()
-        .boards[0]!.frames?.[0]?.color,
+      (
+        globalThis as unknown as { __argboardTest: TestApi }
+      ).__argboardTest.getState().boards[0]!.frames?.[0]?.color,
   );
 }
 
@@ -273,16 +278,19 @@ for (const surface of surfaces) {
       });
       await clearSelection(page);
       const label = page.getByTestId("frame-label");
-      if (surface.name === "Pixel 7") await label.tap();
-      else await label.click();
+      if (surface.name === "Pixel 7") {
+        await label.tap();
+        await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
+        expect(await frameColor(page)).toBe("sand");
+        return;
+      }
+      await label.click();
       await expect(page.getByTestId("frame-color-pick")).toBeVisible();
       expect(await frameColor(page)).toBe("sand");
       const labelBox = await box(page, '[data-testid="frame-label"]');
       const pickBox = await box(page, '[data-testid="frame-color-pick"]');
       expect(overlaps(labelBox, pickBox)).toBe(false);
-      const clay = page.getByTestId("frame-color-clay");
-      if (surface.name === "Pixel 7") await clay.tap();
-      else await clay.click();
+      await page.getByTestId("frame-color-clay").click();
       await expect.poll(async () => frameColor(page)).toBe("clay");
       await page.screenshot({
         path: `test-results/frame-color-${surface.slug}-selected.png`,
@@ -304,6 +312,10 @@ for (const surface of surfaces) {
       });
       await clearSelection(page);
       await page.getByTestId("frame-label").dblclick();
+      if (surface.name === "Pixel 7") {
+        await expect(page.getByTestId("frame-name-field")).toHaveCount(0);
+        return;
+      }
       await expect(page.getByTestId("frame-name-field")).toBeFocused();
     });
   });
@@ -322,41 +334,48 @@ for (const surface of surfaces) {
         color: "sand",
       });
       const canvas = await box(page, '[data-testid="board-canvas"]');
-      await page.evaluate(async (next) => {
-        const t = (globalThis as unknown as { __argboardTest: TestApi })
-          .__argboardTest;
-        const state = t.getState() as {
-          boards: { frames?: FrameSeed[] }[];
-        };
-        const frame = state.boards[0]!.frames![0]!;
-        await t.importProjectFromText(
-          JSON.stringify({
-            version: 1,
-            id: "frame-color-review",
-            name: "frame-color-review",
-            createdAt: 1,
-            cards: [],
-            links: [],
-            boards: [
-              {
-                id: "main-board",
-                name: "メインボード",
-                cardIds: [],
-                positions: {},
-                frames: [{ ...frame, ...next }],
-              },
-            ],
-            ui: { panelPhase: "closed" },
-          }),
-        );
-        await t.setAppMode("contemplate");
-        await t.setPanelPhase("closed");
-      }, { x: Math.max(24, canvas.width - 140), y: 48 });
+      await page.evaluate(
+        async (next) => {
+          const t = (globalThis as unknown as { __argboardTest: TestApi })
+            .__argboardTest;
+          const state = t.getState() as {
+            boards: { frames?: FrameSeed[] }[];
+          };
+          const frame = state.boards[0]!.frames![0]!;
+          await t.importProjectFromText(
+            JSON.stringify({
+              version: 1,
+              id: "frame-color-review",
+              name: "frame-color-review",
+              createdAt: 1,
+              cards: [],
+              links: [],
+              boards: [
+                {
+                  id: "main-board",
+                  name: "メインボード",
+                  cardIds: [],
+                  positions: {},
+                  frames: [{ ...frame, ...next }],
+                },
+              ],
+              ui: { panelPhase: "closed" },
+            }),
+          );
+          await t.setAppMode("contemplate");
+          await t.setPanelPhase("closed");
+        },
+        { x: Math.max(24, canvas.width - 140), y: 48 },
+      );
       await expect(page.getByTestId("frame-label")).toHaveText("右上");
       await clearSelection(page);
       const label = page.getByTestId("frame-label");
-      if (surface.name === "Pixel 7") await label.tap();
-      else await label.click();
+      if (surface.name === "Pixel 7") {
+        await label.tap();
+        await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
+        return;
+      }
+      await label.click();
       await expect(page.getByTestId("frame-color-pick")).toBeVisible();
       const canvasBox = await box(page, '[data-testid="board-canvas"]');
       const labelBox = await box(page, '[data-testid="frame-label"]');

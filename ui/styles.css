@@ -40,10 +40,10 @@
     --slate-50: #f8fafc;
     --stone-500: #78716c;
     --stone-600: #57534e;
-    --frame-sage: #3f6b52;
-    --frame-sand: #8a6a32;
-    --frame-clay: #8a5348;
-    --frame-moss: #4f6a38;
+    --frame-sage: #0f7a53;
+    --frame-sand: #b35700;
+    --frame-clay: #b8266f;
+    --frame-moss: #2a5bd0;
     --grid-bg: #e8ecef;
     --veil-94: rgb(255 255 255 / 94%);
     --veil-92: rgb(255 255 255 / 92%);
@@ -2905,7 +2905,7 @@
     cursor: pointer;
     white-space: nowrap;
   }
-  /* 枠の面は押せない。押せるのは名前、選択中の色の丸、選択中のつまみ。 */
+  /* PCでは枠の面は押せない。押せるのは名前、選択中の色の丸、選択中のつまみ。 */
   .frame {
     --frame: var(--frame-sage);
   }
@@ -2919,15 +2919,19 @@
     --frame: var(--frame-moss);
   }
   .frame__face {
-    fill: color-mix(in srgb, var(--frame) 11%, transparent);
-    stroke: color-mix(in srgb, var(--frame) 58%, var(--ink));
-    stroke-width: 1.25;
+    fill: color-mix(in srgb, var(--frame) 10%, transparent);
+    stroke: var(--frame);
+    stroke-width: 2.5;
     vector-effect: non-scaling-stroke;
     pointer-events: none;
   }
   .frame.is-selected .frame__face {
-    stroke: color-mix(in srgb, var(--frame) 78%, var(--ink));
-    stroke-width: 1.75;
+    stroke: var(--frame);
+    stroke-width: 4;
+  }
+  .frame__band {
+    fill: var(--frame);
+    pointer-events: none;
   }
   .frame__label-box {
     overflow: visible;
@@ -2939,13 +2943,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: color-mix(in srgb, var(--frame) 42%, var(--ink));
-    font: 600 var(--text-sm) / 22px "IBM Plex Sans JP", sans-serif;
+    color: #fff;
+    font: 700 14px / 30px "IBM Plex Sans JP", sans-serif;
+    padding: 0 8px;
     cursor: move;
     pointer-events: auto;
   }
   .frame-label.is-untitled {
-    color: color-mix(in srgb, var(--frame) 28%, var(--muted));
+    color: #fff;
   }
   .frame-color-pick {
     display: flex;
@@ -3000,7 +3005,7 @@
     position: absolute;
     z-index: 5;
     width: min(16em, 70vw);
-    height: 28px;
+    height: 30px;
     padding: 0 var(--space-2);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
@@ -3390,6 +3395,34 @@
     font-size: var(--text-sm);
     box-shadow: var(--shadow-xs);
     cursor: default;
+  }
+  .board__show-all {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    z-index: 6;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--ink);
+    font: 600 var(--text-sm) "IBM Plex Sans JP", sans-serif;
+    box-shadow: var(--shadow-xs);
+  }
+  .phone-inspector {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    z-index: 8;
+    display: flex;
+    flex-direction: column;
+    max-height: min(46vh, 360px);
+    overflow: auto;
+    border-top: 1px solid var(--line-strong);
+    background: var(--bg);
+    box-shadow: 0 -6px 24px var(--ink-a10);
   }
   .board__legend {
     position: absolute;
@@ -4150,13 +4183,105 @@
       min-width: 0;
       flex: 1 1 120px;
     }
+    /* P2: ヘッダー1段、ボード全面、下に1行の記録欄 */
+    .topbar {
+      height: auto;
+      min-height: 48px;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-2);
+      padding: 4px 8px;
+    }
+    .project-menu,
+    .project-menu__toggle {
+      width: auto;
+      max-width: 100%;
+    }
+    .side-chrome {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      left: auto;
+      z-index: 5;
+      order: 0;
+      flex-direction: row;
+      width: auto;
+    }
+    .side-toggle,
+    .side-phase {
+      width: 44px;
+      flex: 0 0 44px;
+      height: 44px;
+      border: 1px solid var(--line-strong);
+      background: var(--bg);
+    }
+    .workspace--board.is-side-rail .side-panel,
+    .workspace--board.is-side-wide .side-panel {
+      top: 0;
+    }
+    .contemplate-main,
+    .contemplate-main.is-chrono-open {
+      flex-direction: column;
+    }
+    .contemplate-main .board {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+    .contemplate-main > .right-panel-b,
+    .contemplate-main > .right-panel-c,
+    .contemplate-main > .inspector {
+      position: relative;
+      flex: 0 0 auto;
+      width: 100%;
+      max-width: 100%;
+      max-height: none;
+      overflow: visible;
+    }
+    .right-panel-b {
+      flex-direction: column;
+    }
+    .right-panel-b__content {
+      overflow: visible;
+    }
+    .right-panel-b .capture-block {
+      width: calc(100% - 16px);
+      max-width: calc(100% - 16px);
+      margin: 8px auto;
+    }
+    .right-panel-b .capture {
+      flex-wrap: nowrap;
+      height: 48px;
+      min-height: 48px;
+    }
+    .right-panel-b .capture input:not(.capture__story-when):not(.capture__story-until) {
+      flex: 1 1 auto;
+    }
+    .right-panel-b .capture-block:not(:focus-within) .capture__story-when,
+    .right-panel-b .capture-block:not(:focus-within) .capture__story-until,
+    .right-panel-b .capture-block:not(:focus-within) .capture-hint,
+    .right-panel-b .capture-block:not(:focus-within) .capture-tag-chips {
+      display: none;
+    }
+    .frame__face {
+      pointer-events: auto;
+    }
+    .frame-label {
+      cursor: pointer;
+    }
+    .board__legend {
+      display: none;
+    }
+    .ui-variant-badge {
+      right: auto;
+      left: 8px;
+      bottom: 64px;
+    }
   }
 
-  /* 低い横向きでは縦積みだと下パネルが潰れるので、ボードと横に並べる */
+  /* 低い横向きでも P2 のまま、ボードの下に1行の記録欄を置く */
   @media (max-width: 800px) and (max-height: 500px) {
     .contemplate-main,
     .contemplate-main.is-chrono-open {
-      flex-direction: row;
+      flex-direction: column;
     }
     .contemplate-main .board {
       flex: 1 1 auto;
@@ -4166,23 +4291,18 @@
     .contemplate-main > .inspector,
     .contemplate-main > .right-panel-b,
     .contemplate-main > .right-panel-c {
-      flex: 0 0 min(340px, 48%);
-      width: min(340px, 48%);
-      max-width: min(340px, 48%);
+      flex: 0 0 auto;
+      width: 100%;
+      max-width: 100%;
       max-height: none;
       height: auto;
       align-self: stretch;
-      border-top: 0;
-      border-left: 1px solid var(--line-strong);
-    }
-    .contemplate-main > .right-panel-b.right-panel-b--closed {
-      flex-basis: 44px;
-      width: 44px;
-      max-width: 44px;
+      border-top: 1px solid var(--line-strong);
+      border-left: 0;
     }
     .lane-panel {
-      max-width: 36%;
-      max-height: none;
+      max-width: 100%;
+      max-height: 36%;
     }
   }
 }

@@ -39,10 +39,10 @@ export function placeFrameColorPick(opts: {
   const clampX = (x: number) => clamp(x, PICK_PAD, maxX);
   const clampY = (y: number) => clamp(y, PICK_PAD, maxY);
   const candidates = [
-    { x: label.x, y: label.y - PICK_GAP - pick.height },
-    { x: label.x + label.width + PICK_GAP, y: label.y },
-    { x: label.x - PICK_GAP - pick.width, y: label.y },
     { x: label.x, y: label.y + label.height + PICK_GAP },
+    { x: label.x + label.width + PICK_GAP, y: label.y },
+    { x: label.x, y: label.y - PICK_GAP - pick.height },
+    { x: label.x - PICK_GAP - pick.width, y: label.y },
   ];
   for (const raw of candidates) {
     const placed = {

@@ -9,6 +9,7 @@ import { imageBlobFromClipboard } from "./clipboard-image.ts";
 import { getPersistenceRequestCount } from "./db.ts";
 import { Inspector } from "./inspector.tsx";
 import { LaneWorkspace } from "./lane-view.tsx";
+import { isNarrowScreen, useNarrowScreen } from "./narrow-screen.ts";
 import { appTitle } from "./release.ts";
 import { shouldShowShareButton } from "./sharing-host.ts";
 import {
@@ -477,7 +478,8 @@ function Workspace() {
 
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      const captureBVisible = UI_VARIANT === "b" && !selectedCardId.value;
+      const captureBVisible =
+        UI_VARIANT === "b" && (!selectedCardId.value || isNarrowScreen());
       if (
         !captureFloatOpen.value &&
         panelPhase.value !== "wide" &&
@@ -500,7 +502,7 @@ function Workspace() {
       const captureActive =
         captureFloatOpen.value ||
         panelPhase.value === "wide" ||
-        (UI_VARIANT === "b" && !selectedCardId.value);
+        (UI_VARIANT === "b" && (!selectedCardId.value || isNarrowScreen()));
       if (captureActive && exploreImageDraft.value) {
         event.preventDefault();
         clearExploreImageDraft();
@@ -515,7 +517,7 @@ function Workspace() {
       const captureActive =
         captureFloatOpen.value ||
         panelPhase.value === "wide" ||
-        (UI_VARIANT === "b" && !selectedCardId.value);
+        (UI_VARIANT === "b" && (!selectedCardId.value || isNarrowScreen()));
       if (captureActive && exploreImageDraft.value) {
         if (target?.closest(".capture-image-staging")) return;
         if (target?.closest('[data-testid="capture-image-slot"]')) return;
@@ -643,24 +645,27 @@ function CaptureChrome() {
 
 // ── パターンB: 右エリア出し分け ──────────────────────────
 function RightPanelB() {
-  const isOpen = captureRightOpen.value;
+  const narrow = useNarrowScreen();
+  const isOpen = narrow || captureRightOpen.value;
   const hasSelection = !!(selectedCardId.value || selectedLinkId.value);
 
   return (
     <div class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}`}>
-      <button
-        type="button"
-        class="right-panel-b__toggle"
-        aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
-        onClick={() => {
-          captureRightOpen.value = !captureRightOpen.value;
-        }}
-      >
-        {isOpen ? "»" : "«"}
-      </button>
+      {narrow ? null : (
+        <button
+          type="button"
+          class="right-panel-b__toggle"
+          aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
+          onClick={() => {
+            captureRightOpen.value = !captureRightOpen.value;
+          }}
+        >
+          {isOpen ? "»" : "«"}
+        </button>
+      )}
       {isOpen && (
         <div class="right-panel-b__content">
-          {hasSelection ? (
+          {hasSelection && !narrow ? (
             <>
               <button
                 type="button"
@@ -681,6 +686,21 @@ function RightPanelB() {
           )}
         </div>
       )}
+      {narrow && hasSelection ? (
+        <div class="phone-inspector" data-testid="phone-inspector">
+          <button
+            type="button"
+            class="right-panel-b__new-btn"
+            onClick={() => {
+              selectedLinkId.value = null;
+              clearCardSelection();
+            }}
+          >
+            {t("main.capture.new")}
+          </button>
+          <Inspector />
+        </div>
+      ) : null}
     </div>
   );
 }

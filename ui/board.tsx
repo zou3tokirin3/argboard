@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
+import { boardContentBounds, fitViewportToRect } from "./board-fit.ts";
 import {
   type Corner,
   editingFrameId,
@@ -21,6 +22,7 @@ import {
 import { useLinkLabelDraft } from "./link-label-draft.ts";
 import { isLocalMediaRef } from "./media.ts";
 import { MediaThumb } from "./media-thumb.tsx";
+import { isNarrowScreen, useNarrowScreen } from "./narrow-screen.ts";
 import {
   ADHESIVE_HEIGHT,
   dimsForCardId,
@@ -120,6 +122,7 @@ type Drag =
       corner: Corner;
       origin: { x: number; y: number; w: number; h: number };
     })
+  | (Press & { type: "frame-view"; frameId: string; origin: Viewport })
   | { type: "pan"; startX: number; startY: number; origin: Viewport }
   | {
       type: "node";
@@ -1170,7 +1173,12 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
   function onCanvasPointerDown(event: PointerEvent) {
     if (event.button !== 0) return;
     const target = event.target as Element;
-    if (target.closest(".board-node") || target.closest(".link")) return;
+    if (
+      target.closest(".board-node") ||
+      target.closest(".link") ||
+      target.closest(".board__show-all")
+    )
+      return;
     event.preventDefault();
     clearTextSelection();
     selectedLinkId.value = null;
@@ -1260,12 +1268,32 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     };
   }
 
+  function startFrameView(event: PointerEvent, frameId: string) {
+    const press = pressFrame(event, frameId);
+    const vp = defaultViewport(primaryBoard(viewProject.value)?.viewport);
+    dragRef.current = {
+      type: "frame-view",
+      frameId,
+      origin: { ...vp },
+      ...press,
+    };
+  }
+
   function onFrameLabelPointerDown(event: PointerEvent, frameId: string) {
     const current = project.value;
     if (event.button !== 0 || isReplaying.value || !current) return;
+    if (isNarrowScreen()) {
+      startFrameView(event, frameId);
+      return;
+    }
     const press = pressFrame(event, frameId);
     const move = captureFrameMove(current, frameId);
     if (move) dragRef.current = { type: "frame-move", move, ...press };
+  }
+
+  function onFrameFacePointerDown(event: PointerEvent, frameId: string) {
+    if (event.button !== 0 || isReplaying.value || !isNarrowScreen()) return;
+    startFrameView(event, frameId);
   }
 
   function onFrameHandlePointerDown(
@@ -1322,6 +1350,21 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
       setBoardViewportLocal({
         x: drag.origin.x + (event.clientX - drag.startX),
         y: drag.origin.y + (event.clientY - drag.startY),
+        zoom: drag.origin.zoom,
+      });
+      return;
+    }
+    if (drag.type === "frame-view") {
+      const sx = event.clientX - drag.clientX;
+      const sy = event.clientY - drag.clientY;
+      if (!drag.started) {
+        if (Math.hypot(sx, sy) < DRAG_SLOP) return;
+        drag.started = true;
+        canvasRef.current?.setPointerCapture(event.pointerId);
+      }
+      setBoardViewportLocal({
+        x: drag.origin.x + sx,
+        y: drag.origin.y + sy,
         zoom: drag.origin.zoom,
       });
       return;
@@ -1408,6 +1451,23 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     }
     if (drag.type === "frame-move") {
       if (drag.started) await commitFrameMove(drag.move);
+      return;
+    }
+    if (drag.type === "frame-view") {
+      if (drag.started) {
+        await flushSave();
+        return;
+      }
+      const canvas = canvasRef.current;
+      const frame = primaryBoard(viewProject.value)?.frames?.find(
+        (item) => item.id === drag.frameId,
+      );
+      if (!canvas || !frame) return;
+      const box = canvas.getBoundingClientRect();
+      setBoardViewportLocal(
+        fitViewportToRect(frame, { width: box.width, height: box.height }),
+      );
+      await flushSave();
       return;
     }
     if (drag.type === "frame-resize") {
@@ -1502,6 +1562,7 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     onAdhesivePointerDown,
     onThreadPointerDown,
     onFrameLabelPointerDown,
+    onFrameFacePointerDown,
     onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
@@ -1512,6 +1573,7 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
 }
 
 export function BoardView() {
+  const narrow = useNarrowScreen();
   const live = project.value;
   const current = viewProject.value;
   const replaying = isReplaying.value;
@@ -1531,6 +1593,7 @@ export function BoardView() {
     onAdhesivePointerDown,
     onThreadPointerDown,
     onFrameLabelPointerDown,
+    onFrameFacePointerDown,
     onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
@@ -1676,6 +1739,7 @@ export function BoardView() {
           if (!target.closest(".board__frame-field")) {
             editingFrameId.value = null;
           }
+          if (target.closest(".board__show-all")) return;
         }}
         onPointerDown={onCanvasPointerDown}
         onPointerMove={onPointerMove}
@@ -1769,7 +1833,11 @@ export function BoardView() {
           <g
             transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
           >
-            <FrameLayer frames={frames} />
+            <FrameLayer
+              frames={frames}
+              zoom={viewport.zoom}
+              onFacePointerDown={narrow ? onFrameFacePointerDown : undefined}
+            />
             <g class="links links--visual">
               {visibleLinks.map((link) => (
                 <LinkVisual
@@ -1869,6 +1937,30 @@ export function BoardView() {
             />
           </g>
         </svg>
+        {narrow ? (
+          <button
+            type="button"
+            class="board__show-all"
+            data-testid="board-show-all"
+            onClick={() => {
+              const canvas = canvasRef.current;
+              if (!canvas || !board) return;
+              const bounds = boardContentBounds(board, current.cards);
+              const box = canvas.getBoundingClientRect();
+              setBoardViewportLocal(
+                bounds
+                  ? fitViewportToRect(bounds, {
+                      width: box.width,
+                      height: box.height,
+                    })
+                  : { x: 0, y: 0, zoom: 1 },
+              );
+              void flushSave();
+            }}
+          >
+            {t("board.frame.showAll")}
+          </button>
+        ) : null}
         <div class="board__legend">
           <span>
             <i class="thread"></i> {t("inspector.link.kind.connects")}
