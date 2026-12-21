@@ -3521,10 +3521,10 @@
       min-height: 0;
     }
     .contemplate-main .board {
-      flex: 1 1 auto;
+      flex: 1 0 150px;
       width: 100%;
       height: auto;
-      min-height: 0;
+      min-height: 150px;
     }
     .lane-panel {
       flex: 0 0 auto;
@@ -3532,20 +3532,35 @@
       border-bottom: 1px solid var(--line-strong);
       max-height: 40vh;
     }
-    .inspector,
-    .right-panel-b,
-    .right-panel-c {
-      flex: 0 0 auto;
+    .contemplate-main > .inspector,
+    .contemplate-main > .right-panel-b,
+    .contemplate-main > .right-panel-c {
+      flex: 0 1 auto;
       width: 100%;
       max-width: 100%;
+      max-height: min(42vh, calc(100% - 150px));
       min-width: 0;
+      min-height: 0;
+      overflow: hidden;
       border-left: 0;
       border-top: 1px solid var(--line-strong);
     }
-    .right-panel-b__content {
+    .contemplate-main > .inspector {
+      overflow: auto;
+    }
+    .right-panel-b .inspector {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+    }
+    .right-panel-b__content,
+    .right-panel-c__body {
       flex: 1 1 auto;
       width: auto;
       min-width: 0;
+      min-height: 0;
+      overflow-x: hidden;
+      overflow-y: auto;
     }
   }
 
@@ -3987,6 +4002,17 @@
     }
     .contemplate-main.has-right-panel-b .image-overlay {
       inset: 0 381px 0 0;
+    }
+    .right-panel-b__content {
+      flex: 1 1 auto;
+      flex-basis: auto;
+      width: auto;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .right-panel-b .capture-block {
+      width: calc(100% - 24px);
+      max-width: calc(100% - 24px);
     }
   }
 
