@@ -64,6 +64,13 @@ test("URL // note uses hostname title and body", () => {
   }
 });
 
+test("hash tags in the capture line stay in the title", () => {
+  const parsed = parseCaptureLine("#駅");
+  if (!parsed || parsed.title !== "#駅" || parsed.body || parsed.url) {
+    throw new Error(`unexpected: ${JSON.stringify(parsed)}`);
+  }
+});
+
 test("empty and note-only lines are rejected", () => {
   if (parseCaptureLine("   ") !== null) {
     throw new Error("blank should be null");

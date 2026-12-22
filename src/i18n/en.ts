@@ -28,6 +28,7 @@ export const en = {
   "capture.title.label": "Title",
   "capture.body.placeholder": "Write facts or thoughts…",
   "capture.body.label": "Note",
+  "capture.storyTime.label": "Story time",
   "capture.storyWhen.placeholder": "Start",
   "capture.storyUntil.placeholder": "End of span",
   "capture.storyWhen.label": "Story time start",
@@ -68,6 +69,7 @@ export const en = {
   "capture.hint.reference.submit": " for a new card · ",
   "capture.hint.reference.close":
     " / Close to finish · Existing tags below the title",
+  "capture.hint.default": "↵ to add · Paste a URL to use it as the source",
   "capture.hint.default.compact":
     " · URLs become sources · Choose a file for an image · Tags are optional",
   "capture.hint.default.image":
@@ -114,6 +116,10 @@ export const en = {
   "stream.eyebrow": "Timeline",
   "stream.search.label": "Search clues",
   "stream.filters.label": "Filter the discovery log",
+  "stream.filters.open": "Add filters",
+  "stream.chip.remove": "Remove {label}",
+  "stream.count": "{count} cards",
+  "stream.count.filtered": "{shown} / {total} cards",
   "stream.toBoard.label": "Apply to board too",
   "stream.toBoard.tip": "Also dim board cards that miss the filters",
   "board.filter.active": "Filtering board",

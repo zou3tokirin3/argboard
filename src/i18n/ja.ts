@@ -27,6 +27,7 @@ export const ja = {
   "capture.title.label": "タイトル",
   "capture.body.placeholder": "事実や考察を書く…",
   "capture.body.label": "メモ",
+  "capture.storyTime.label": "作中の時間",
   "capture.storyWhen.placeholder": "起点",
   "capture.storyUntil.placeholder": "帯の端",
   "capture.storyWhen.label": "作中時間の起点",
@@ -66,6 +67,7 @@ export const ja = {
   "capture.hint.reference.submit": "で新カード · ",
   "capture.hint.reference.close":
     "／閉じるで終了 · タイトル下のチップで既出タグ",
+  "capture.hint.default": "↵ で追加 · URLを貼ると出典に",
   "capture.hint.default.compact":
     " · URLは出典 · 画像はファイル選択 · タグは任意",
   "capture.hint.default.image": "／ドラッグでスクショ（確定前に編集） ·",
@@ -111,6 +113,10 @@ export const ja = {
   "stream.eyebrow": "タイムライン",
   "stream.search.label": "手がかりを検索",
   "stream.filters.label": "発見ログの絞り込み",
+  "stream.filters.open": "絞り込みを足す",
+  "stream.chip.remove": "{label}を外す",
+  "stream.count": "{count} 件",
+  "stream.count.filtered": "{shown} / {total} 件",
   "stream.toBoard.label": "ボードにも反映",
   "stream.toBoard.tip": "絞り込みに合わないカードを、ボードでも薄くする",
   "board.filter.active": "絞り込みを反映中",

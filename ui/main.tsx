@@ -544,7 +544,6 @@ function Workspace() {
       if (captureActive && exploreImageDraft.value) {
         if (target?.closest(".capture-image-staging")) return;
         if (target?.closest('[data-testid="capture-image-slot"]')) return;
-        if (target?.closest('[data-testid="capture-image-pick"]')) return;
         return;
       }
       if (!exploreComposeCardId.value) return;

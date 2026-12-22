@@ -3,7 +3,6 @@ import { t } from "../src/i18n/index.ts";
 import { readCaptureDraft } from "./capture-draft.ts";
 import { parseCaptureLine } from "./capture-notation.ts";
 import { imageBlobFromClipboard } from "./clipboard-image.ts";
-import { useCompactChromeHints } from "./compact-chrome.ts";
 import { pasteExploreImage } from "./state.ts";
 
 export function withStoryFields(
@@ -37,7 +36,6 @@ export function CaptureImageSlot(props: {
   getStoryWhen: () => string;
   getStoryUntil: () => string;
 }) {
-  const compactHints = useCompactChromeHints();
   const [busy, setBusy] = useState(false);
 
   function draftFromLine() {
@@ -80,18 +78,6 @@ export function CaptureImageSlot(props: {
       .finally(() => setBusy(false));
   }
 
-  function onPick(event: Event) {
-    event.stopPropagation();
-    if (props.disabled || busy) return;
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/*";
-    input.onchange = () => {
-      applyFile(input.files?.[0]);
-    };
-    input.click();
-  }
-
   function onFileChange(event: Event) {
     const input = event.currentTarget;
     if (!(input instanceof HTMLInputElement)) return;
@@ -101,41 +87,17 @@ export function CaptureImageSlot(props: {
   }
 
   return (
-    <>
-      <label
-        class="capture__image-slot"
-        title={
-          compactHints
-            ? t("captureImage.pick.label")
-            : t("captureImage.paste.title")
-        }
-      >
-        <input
-          type="file"
-          accept="image/*"
-          data-testid="capture-image-slot"
-          aria-label={
-            compactHints
-              ? t("captureImage.pick.label")
-              : t("captureImage.paste.label")
-          }
-          disabled={props.disabled || busy}
-          onPaste={onPaste}
-          onChange={onFileChange}
-        />
-        <span aria-hidden="true">🖼</span>
-      </label>
-      <button
-        type="button"
-        class="capture__image-pick"
-        data-testid="capture-image-pick"
-        title={t("captureImage.file.label")}
-        aria-label={t("captureImage.file.label")}
+    <label class="capture__image-slot" title={t("captureImage.pick.label")}>
+      <input
+        type="file"
+        accept="image/*"
+        data-testid="capture-image-slot"
+        aria-label={t("captureImage.pick.label")}
         disabled={props.disabled || busy}
-        onClick={onPick}
-      >
-        …
-      </button>
-    </>
+        onPaste={onPaste}
+        onChange={onFileChange}
+      />
+      <span aria-hidden="true">🖼</span>
+    </label>
   );
 }

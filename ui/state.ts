@@ -559,7 +559,6 @@ export function setFocusViewByTag(tag: string): void {
   if (!name) return;
   focusOrigin.value = { kind: "tag", tag: name };
   focusHops.value = 1;
-  search.value = name;
 }
 
 export function expandFocusHops(): void {
@@ -573,12 +572,8 @@ export function shrinkFocusHops(): void {
 }
 
 export function clearFocusView(): void {
-  const origin = focusOrigin.value;
   focusOrigin.value = null;
   focusHops.value = 1;
-  if (origin?.kind === "tag" && normalizeTag(search.value) === origin.tag) {
-    search.value = "";
-  }
 }
 
 function clearTagFocusIfEmpty(cards: readonly Card[]): void {
@@ -641,6 +636,24 @@ function matchesQuery(value: string | undefined, query: string): boolean {
   return Boolean(value?.toLocaleLowerCase("ja").includes(query));
 }
 
+function cardMatchesTagFocus(
+  card: Card,
+  tag: string,
+  byId: ReadonlyMap<string, Card>,
+): boolean {
+  const query = tag.toLocaleLowerCase("ja");
+  const viaTitle = card.foundVia ? byId.get(card.foundVia)?.title : undefined;
+  return [
+    card.title,
+    card.body,
+    card.url,
+    card.storyWhen,
+    card.storyUntil,
+    ...(card.tags ?? []),
+    viaTitle,
+  ].some((value) => matchesQuery(value, query));
+}
+
 /** Filters on the card itself. Placement is separate: the board only has placed cards. */
 function matchesAttributeFilter(
   card: Card,
@@ -681,9 +694,12 @@ export const filteredCards = computed(() => {
   const filter = logFilter.value;
   const byId = viewCardById.value;
   const boardCardIds = new Set(current.boards[0]?.cardIds ?? []);
+  const origin = focusOrigin.value;
+  const tagFocus = origin?.kind === "tag" ? origin.tag : null;
   return current.cards.filter((card) => {
     if (unplacedOnly.value && boardCardIds.has(card.id)) return false;
     if (placedOnly.value && !boardCardIds.has(card.id)) return false;
+    if (tagFocus && !cardMatchesTagFocus(card, tagFocus, byId)) return false;
     return matchesAttributeFilter(card, filter, byId);
   });
 });
@@ -696,16 +712,8 @@ export function searchHitViaTitle(card: Card): string | null {
   return matchesQuery(title, query) ? title! : null;
 }
 
-/** The log filter as the board sees it. */
-const boardFilter = computed<AttributeFilter>(() => {
-  const filter = logFilter.value;
-  const origin = focusOrigin.value;
-  // Tag focus types its tag into the search box; that must not dim neighbours.
-  const autoQuery =
-    origin?.kind === "tag" &&
-    normalizeTag(search.value) === normalizeTag(origin.tag);
-  return autoQuery ? { ...filter, query: "" } : filter;
-});
+/** The log filter as the board sees it. Tag focus does not type into search. */
+const boardFilter = computed<AttributeFilter>(() => logFilter.value);
 
 /** Cards made here under the current filter: they stay lit until it changes. */
 const freshCards = signal<{ filter: string; ids: ReadonlySet<string> }>({
