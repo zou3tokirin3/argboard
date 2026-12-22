@@ -12,6 +12,8 @@ test("inspector copy avoids internal words and unused danger hints", () => {
   assert.equal(ja["inspector.tag.organize.label"], "タグを整理");
   assert.equal(ja["inspector.storyWhen.empty"], "＋ 作中時間を書く");
   assert.equal(ja["inspector.image.empty"], "＋ スクショを付ける");
+  assert.equal(ja["inspector.card.delete.confirm"], "「{title}」を消しますか？");
+  assert.equal(ja["inspector.card.delete.many.confirm"], "選んだ{count}枚を消しますか？");
 });
 
 test("inspector source keeps confirm-delete and drops the quick-edit eyebrow", () => {
@@ -22,7 +24,7 @@ test("inspector source keeps confirm-delete and drops the quick-edit eyebrow", (
   assert.doesNotMatch(source, /inspector\.storyWhen\.hint/);
   assert.match(source, /data-testid="card-delete"/);
   assert.match(source, /data-testid="inspector-tag-organize"/);
-  assert.match(source, /pendingCardDeleteId/);
+  assert.match(source, /pendingCardDeleteIds/);
   assert.match(source, /ResizeObserver/);
   assert.doesNotMatch(source, /class="inspector__danger"\s+data-testid="card-delete"/);
 });

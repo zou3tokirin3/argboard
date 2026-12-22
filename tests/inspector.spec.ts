@@ -174,6 +174,9 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
 
     await page.getByTestId("card-delete").click();
     await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+    await expect(page.getByTestId("card-delete-confirm")).toContainText(
+      "23:17の短波ラジオ",
+    );
     await expect(page.getByTestId("card-delete-yes")).toBeVisible();
     await page.getByTestId("card-delete-no").click();
     await expect(page.getByTestId("card-delete")).toBeVisible();
@@ -346,6 +349,110 @@ test("inspector stays usable on a phone-sized screen", async ({ page }) => {
   }
 });
 
+test("delete confirm shows targets and does not appear later", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+
+  try {
+    await waitForServer(origin);
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.goto(`${origin}/?test=1`);
+    await page.waitForFunction(() => window.__argboardTest?.getState()?.id);
+    await page.evaluate(async (seed) => {
+      const api = window.__argboardTest;
+      await api.importProjectFromText(JSON.stringify(seed));
+      await api.setAppMode("contemplate");
+      api.selectSingleCard("heavy");
+    }, SEED);
+
+    await page.locator(".right-panel-b__toggle").click();
+    await expect(page.locator(".right-panel-b--closed")).toBeVisible();
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.keyboard.press("Delete");
+    await expect(page.locator(".right-panel-b--closed")).toHaveCount(0);
+    await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+    await expect(page.getByTestId("card-delete-confirm")).toContainText(
+      "23:17の短波ラジオ",
+    );
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () =>
+            window.__argboardTest
+              .getState()
+              .cards.some((card) => card.id === "heavy"),
+        ),
+      )
+      .toBe(true);
+    await page.getByTestId("card-delete-no").click();
+
+    await page.getByTestId("card-delete").click();
+    await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+    await page.locator(".right-panel-b__toggle").click();
+    await expect(page.locator(".right-panel-b--closed")).toBeVisible();
+    await page.locator(".right-panel-b__toggle").click();
+    await expect(page.getByTestId("card-delete")).toBeVisible();
+    await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+
+    await page.evaluate(() =>
+      window.__argboardTest.setSelectedCards(["heavy", "thought"]),
+    );
+    await expect(page.getByTestId("card-delete")).toHaveText("選んだ2枚を削除");
+    await page.getByTestId("card-delete").click();
+    await expect(page.getByTestId("card-delete-confirm")).toContainText(
+      "選んだ2枚を消しますか？",
+    );
+    await expect(page.getByTestId("card-delete-targets")).toContainText(
+      "23:17の短波ラジオ",
+    );
+    await expect(page.getByTestId("card-delete-targets")).toContainText(
+      "17は集合時刻ではなく番号？",
+    );
+    await page.getByTestId("card-delete-yes").click();
+    await expect
+      .poll(async () =>
+        page.evaluate(() =>
+          window.__argboardTest.getState().cards.map((card) => card.id).sort(),
+        ),
+      )
+      .toEqual(["empty"]);
+
+    await page.evaluate(async (seed) => {
+      const api = window.__argboardTest;
+      await api.importProjectFromText(JSON.stringify(seed));
+      await api.setAppMode("contemplate");
+      api.selectSingleCard("heavy");
+    }, SEED);
+    await page.getByTestId("card-delete").click();
+    await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+    await page.evaluate(() => window.__argboardTest.enterReplay());
+    await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+    await page.getByTestId("replay-exit").click();
+    await expect(page.getByTestId("card-delete")).toBeVisible();
+    await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () =>
+            window.__argboardTest
+              .getState()
+              .cards.some((card) => card.id === "heavy"),
+        ),
+      )
+      .toBe(true);
+  } finally {
+    server.kill("SIGTERM");
+  }
+});
+
 declare global {
   interface Window {
     __argboardTest: {
@@ -356,6 +463,8 @@ declare global {
       importProjectFromText: (text: string) => Promise<unknown>;
       setAppMode: (mode: "contemplate") => Promise<void>;
       selectSingleCard: (id: string) => void;
+      setSelectedCards: (ids: string[]) => void;
+      enterReplay: () => void;
       setPanelPhase: (phase: "closed" | "rail") => Promise<void>;
     };
   }

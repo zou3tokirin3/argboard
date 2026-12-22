@@ -38,7 +38,7 @@ import {
   panelPhase,
   pasteExploreImage,
   patchExploreImageDraft,
-  pendingCardDeleteId,
+  pendingCardDeleteIds,
   phoneInspectorVisible,
   pickAndImportProject,
   placeCardOnBoard,
@@ -55,12 +55,14 @@ import {
   selectCardFromBoard,
   selectCardFromStream,
   selectedCardId,
+  selectedCardIds,
   selectedFrameId,
   selectedLinkId,
   selectSingleCard,
   setAppMode,
   setBoardViewportLocal,
   setPanelPhase,
+  setSelectedCards,
   shareLink,
   shareProject,
   spawnThoughtFromLink,
@@ -184,6 +186,7 @@ declare global {
       selectCardFromStream: (cardId: string) => void;
       selectCardFromBoard: (cardId: string) => void;
       selectSingleCard: (cardId: string) => void;
+      setSelectedCards: (ids: readonly string[]) => void;
       setBoardViewportLocal: (viewport: {
         x: number;
         y: number;
@@ -745,7 +748,9 @@ function RightPanelB() {
           aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
           title={isOpen ? t("main.right.close") : t("main.right.open")}
           onClick={() => {
-            captureRightOpen.value = !captureRightOpen.value;
+            const next = !captureRightOpen.value;
+            captureRightOpen.value = next;
+            if (!next) pendingCardDeleteIds.value = [];
           }}
         >
           {isOpen ? "»" : "«"}
@@ -1030,9 +1035,9 @@ function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (moveChromeTab(event)) return;
-      if (event.key === "Escape" && pendingCardDeleteId.value) {
+      if (event.key === "Escape" && pendingCardDeleteIds.value.length) {
         event.preventDefault();
-        pendingCardDeleteId.value = null;
+        pendingCardDeleteIds.value = [];
         return;
       }
       if (event.key !== "Delete" && event.key !== "Backspace") return;
@@ -1080,10 +1085,19 @@ function App() {
         void removeLink(linkId);
         return;
       }
-      const cardId = selectedCardId.value;
-      if (!cardId || isReplaying.value) return;
+      const ids = selectedCardIds.value.length
+        ? [...selectedCardIds.value]
+        : selectedCardId.value
+          ? [selectedCardId.value]
+          : [];
+      if (!ids.length || isReplaying.value) return;
       event.preventDefault();
-      pendingCardDeleteId.value = cardId;
+      if (isNarrowScreen()) {
+        if (!phoneInspectorVisible.value) return;
+      } else if (!captureRightOpen.value) {
+        captureRightOpen.value = true;
+      }
+      pendingCardDeleteIds.value = ids;
     }
     globalThis.addEventListener("keydown", onKeyDown, true);
     return () => globalThis.removeEventListener("keydown", onKeyDown, true);
@@ -1124,6 +1138,7 @@ if (isTest) {
     selectCardFromStream,
     selectCardFromBoard,
     selectSingleCard,
+    setSelectedCards,
     setBoardViewportLocal,
   };
   document.documentElement.dataset.test = "true";

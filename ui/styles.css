@@ -3329,6 +3329,12 @@
     font-size: var(--text-md);
     font-weight: 500;
   }
+  .inspector__delete-targets {
+    flex: 1 0 100%;
+    margin: 0;
+    padding-left: var(--space-4);
+    font-weight: 400;
+  }
   .inspector__delete-cancel,
   .inspector__delete-yes {
     min-height: var(--space-8);

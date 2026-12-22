@@ -20,7 +20,7 @@ import {
   mergeProjectTags,
   openExploreCompose,
   openImageOverlay,
-  pendingCardDeleteId,
+  pendingCardDeleteIds,
   registerPendingEditFlusher,
   removeCard,
   removeLink,
@@ -64,9 +64,29 @@ async function organizeTag(tag: string, usage: TagUsage[]): Promise<void> {
   else await renameProjectTag(tag, name);
 }
 
-function CardDeleteControl({ cardId }: { cardId: string }) {
-  const asking = pendingCardDeleteId.value === cardId;
+function cardDeleteTitle(cardId: string): string {
+  const title = viewProject.value?.cards
+    .find((card) => card.id === cardId)
+    ?.title?.trim();
+  return title || t("inspector.card.untitled");
+}
+
+function sameCardIds(left: readonly string[], right: readonly string[]) {
+  return (
+    left.length === right.length &&
+    left.every((id, index) => id === right[index])
+  );
+}
+
+function CardDeleteControl({ cardIds }: { cardIds: string[] }) {
+  const pending = pendingCardDeleteIds.value;
+  const asking = pending.length > 0 && sameCardIds(pending, cardIds);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const titles = cardIds.map((id) => cardDeleteTitle(id));
+  const many = cardIds.length > 1;
+  const confirmText = many
+    ? t("inspector.card.delete.many.confirm", { count: cardIds.length })
+    : t("inspector.card.delete.confirm", { title: titles[0] ?? "" });
   useEffect(() => {
     if (!asking) return;
     cancelRef.current?.focus();
@@ -74,7 +94,7 @@ function CardDeleteControl({ cardId }: { cardId: string }) {
       if (event.key !== "Escape") return;
       event.preventDefault();
       event.stopPropagation();
-      pendingCardDeleteId.value = null;
+      pendingCardDeleteIds.value = [];
     };
     globalThis.addEventListener("keydown", onKeyDown, true);
     return () => globalThis.removeEventListener("keydown", onKeyDown, true);
@@ -85,16 +105,26 @@ function CardDeleteControl({ cardId }: { cardId: string }) {
         class="inspector__delete-confirm"
         data-testid="card-delete-confirm"
         role="group"
-        aria-label={t("inspector.card.delete.confirm")}
+        aria-label={confirmText}
       >
-        <span>{t("inspector.card.delete.confirm")}</span>
+        <span>{confirmText}</span>
+        {many ? (
+          <ul
+            class="inspector__delete-targets"
+            data-testid="card-delete-targets"
+          >
+            {titles.map((title, index) => (
+              <li key={cardIds[index]}>{title}</li>
+            ))}
+          </ul>
+        ) : null}
         <button
           ref={cancelRef}
           type="button"
           class="inspector__delete-cancel"
           data-testid="card-delete-no"
           onClick={() => {
-            pendingCardDeleteId.value = null;
+            pendingCardDeleteIds.value = [];
           }}
         >
           {t("board.frame.delete.no")}
@@ -104,8 +134,11 @@ function CardDeleteControl({ cardId }: { cardId: string }) {
           class="inspector__delete-yes"
           data-testid="card-delete-yes"
           onClick={() => {
-            pendingCardDeleteId.value = null;
-            void removeCard(cardId);
+            const ids = [...cardIds];
+            pendingCardDeleteIds.value = [];
+            void (async () => {
+              for (const id of ids) await removeCard(id);
+            })();
           }}
         >
           {t("board.frame.delete.yes")}
@@ -119,10 +152,12 @@ function CardDeleteControl({ cardId }: { cardId: string }) {
       class="inspector__delete"
       data-testid="card-delete"
       onClick={() => {
-        pendingCardDeleteId.value = cardId;
+        pendingCardDeleteIds.value = [...cardIds];
       }}
     >
-      {t("inspector.card.delete")}
+      {many
+        ? t("inspector.card.delete.many", { count: cardIds.length })
+        : t("inspector.card.delete")}
     </button>
   );
 }
@@ -689,9 +724,7 @@ function InspectorEditor() {
           disabled={replaying}
         />
         <HistoryEntry />
-        {replaying ? null : (
-          <CardDeleteControl cardId={multiIds[multiIds.length - 1]!} />
-        )}
+        {replaying ? null : <CardDeleteControl cardIds={[...multiIds]} />}
       </aside>
     );
   }
@@ -1026,7 +1059,7 @@ function InspectorEditor() {
               {t("inspector.dig.start")}
             </button>
           )}
-          <CardDeleteControl cardId={card.id} />
+          <CardDeleteControl cardIds={[card.id]} />
         </>
       )}
       {replaying ? <HistoryEntry /> : null}
