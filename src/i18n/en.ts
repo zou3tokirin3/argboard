@@ -28,6 +28,7 @@ export const en = {
   "capture.title.label": "Title",
   "capture.body.placeholder": "Write facts or thoughts…",
   "capture.body.label": "Note",
+  "capture.storyTime.label": "Story time",
   "capture.storyWhen.placeholder": "Start",
   "capture.storyUntil.placeholder": "End of span",
   "capture.storyWhen.label": "Story time start",
@@ -68,6 +69,7 @@ export const en = {
   "capture.hint.reference.submit": " for a new card · ",
   "capture.hint.reference.close":
     " / Close to finish · Existing tags below the title",
+  "capture.hint.default": "↵ to add · Paste a URL to use it as the source",
   "capture.hint.default.compact":
     " · URLs become sources · Choose a file for an image · Tags are optional",
   "capture.hint.default.image":

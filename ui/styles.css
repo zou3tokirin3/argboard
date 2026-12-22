@@ -752,7 +752,25 @@
     font-size: var(--text-md);
   }
   .capture input::placeholder {
-    color: var(--line-strong);
+    color: var(--muted);
+  }
+  .capture__story {
+    display: flex;
+    flex: 1 1 100%;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .capture__story-label {
+    color: var(--muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+  .capture__story-fields {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
   }
   .capture input.capture__story-when,
   .capture input.capture__story-until {
@@ -765,7 +783,7 @@
     border-radius: var(--radius-sm);
     background: var(--bg);
     color: var(--ink);
-    font-size: var(--text-sm);
+    font-size: var(--text-md);
   }
   .capture input.capture__story-when:focus,
   .capture input.capture__story-until:focus {
@@ -816,7 +834,8 @@
   .capture-tag-chip {
     display: inline-flex;
     align-items: center;
-    height: 26px;
+    min-height: var(--space-8);
+    height: var(--space-8);
     padding: 0 var(--space-2);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
@@ -875,23 +894,6 @@
   .capture__image-slot:has(input:disabled) {
     opacity: 0.45;
     cursor: not-allowed;
-  }
-  .capture__image-pick {
-    flex: 0 0 auto;
-    width: 28px;
-    height: 36px;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    background: var(--bg);
-    color: var(--muted);
-    cursor: pointer;
-    font: inherit;
-    font-size: var(--text-md);
-    letter-spacing: 1px;
-  }
-  .capture__image-pick:hover:not(:disabled) {
-    border-color: var(--muted);
-    color: var(--ink);
   }
   .capture__image-slot:hover,
   .capture__image-slot:focus-within {
@@ -4145,7 +4147,7 @@
   }
   /* 1行目: ＋ と テキスト入力が行を占有 */
   .right-panel-b .capture input:not(.capture__story-when):not(.capture__story-until) {
-    flex: 1 1 100%;     /* 常に1行目全体を使う */
+    flex: 1 1 auto;
     min-width: 0;
   }
   /* 2行目: story fields */
@@ -4476,6 +4478,11 @@
     .right-panel-b .capture input:not(.capture__story-when):not(.capture__story-until) {
       flex: 1 1 auto;
     }
+    .right-panel-b .capture__story {
+      flex: 0 0 auto;
+      width: auto;
+    }
+    .right-panel-b .capture__story-label,
     .right-panel-b .capture__story-when,
     .right-panel-b .capture__story-until,
     .right-panel-b .capture-hint,

@@ -536,7 +536,6 @@ function Workspace() {
       if (captureActive && exploreImageDraft.value) {
         if (target?.closest(".capture-image-staging")) return;
         if (target?.closest('[data-testid="capture-image-slot"]')) return;
-        if (target?.closest('[data-testid="capture-image-pick"]')) return;
         return;
       }
       if (!exploreComposeCardId.value) return;
@@ -738,6 +737,7 @@ function RightPanelB() {
           type="button"
           class="right-panel-b__toggle"
           aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
+          title={isOpen ? t("main.right.close") : t("main.right.open")}
           onClick={() => {
             captureRightOpen.value = !captureRightOpen.value;
           }}
@@ -892,6 +892,9 @@ function CaptureModal() {
 
 // ── バリアント表示バッジ ─────────────────────────────────
 function UiVariantBadge() {
+  const localDev =
+    location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  if (!localDev) return null;
   const labels: Record<string, string> = {
     a: "A: side-chrome＋",
     b: t("main.variant.b"),

@@ -790,34 +790,41 @@ export function Capture(props: { wide?: boolean }) {
                 if (historyIndex >= 0) setHistoryIndex(-1);
               }}
             />
-            <input
-              ref={storyWhenInput}
-              type="text"
-              class="capture__story-when"
-              data-testid="capture-story-when"
-              aria-label={t("capture.storyWhen.label")}
-              autocomplete="off"
-              placeholder={t("capture.storyWhen.placeholder")}
-              disabled={replaying}
-            />
-            <input
-              ref={storyUntilInput}
-              type="text"
-              class="capture__story-until"
-              data-testid="capture-story-until"
-              aria-label={t("capture.storyUntil.label")}
-              autocomplete="off"
-              placeholder={t("capture.storyUntil.placeholder")}
-              disabled={replaying}
-            />
-            {wide ? (
-              <CaptureImageSlot
-                disabled={replaying}
-                getDraftLine={getDraftLine}
-                getStoryWhen={getStoryWhen}
-                getStoryUntil={getStoryUntil}
-              />
-            ) : null}
+            <div class="capture__story">
+              <span class="capture__story-label">
+                {t("capture.storyTime.label")}
+              </span>
+              <div class="capture__story-fields">
+                <input
+                  ref={storyWhenInput}
+                  type="text"
+                  class="capture__story-when"
+                  data-testid="capture-story-when"
+                  aria-label={t("capture.storyWhen.label")}
+                  autocomplete="off"
+                  placeholder={t("capture.storyWhen.placeholder")}
+                  disabled={replaying}
+                />
+                <input
+                  ref={storyUntilInput}
+                  type="text"
+                  class="capture__story-until"
+                  data-testid="capture-story-until"
+                  aria-label={t("capture.storyUntil.label")}
+                  autocomplete="off"
+                  placeholder={t("capture.storyUntil.placeholder")}
+                  disabled={replaying}
+                />
+                {wide ? (
+                  <CaptureImageSlot
+                    disabled={replaying}
+                    getDraftLine={getDraftLine}
+                    getStoryWhen={getStoryWhen}
+                    getStoryUntil={getStoryUntil}
+                  />
+                ) : null}
+              </div>
+            </div>
             {/*
                 Multiple text fields disable implicit Enter-submit unless a
                 default submit button exists. Keep the 1-line Enter path.
@@ -825,7 +832,6 @@ export function Capture(props: { wide?: boolean }) {
             <button type="submit" class="capture__submit-sr">
               {t("capture.add.label")}
             </button>
-            <kbd>↵</kbd>
           </form>
           <CaptureTagChips
             selected={selectedTags}
@@ -872,31 +878,8 @@ export function Capture(props: { wide?: boolean }) {
               {t("capture.hint.reference.close")}
             </>
           )
-        ) : compactHints ? (
-          <>
-            <code>
-              {t("capture.hint.default.title")}
-              {/* ひとこと */}
-            </code>
-            {t("capture.hint.default.compact")}
-          </>
         ) : (
-          <>
-            <code>
-              {t("capture.hint.default.title")}
-              {/* ひとこと */}
-            </code>
-            {t("capture.hint.default.source")}
-            {wide ? (
-              <>
-                {" "}
-                <kbd>⌘V</kbd>
-                {t("capture.hint.default.image")}
-              </>
-            ) : null}
-            <kbd>↑</kbd>/<kbd>↓</kbd>
-            {t("capture.hint.default.history")}
-          </>
+          t("capture.hint.default")
         )}
       </p>
     </div>
