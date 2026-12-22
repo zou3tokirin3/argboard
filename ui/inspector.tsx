@@ -43,7 +43,6 @@ import {
   commonTagsAmong,
   detachTag,
   normalizeTag,
-  TAG_KIND_LIMIT,
   type TagSuggestItem,
   type TagUsage,
 } from "./tags.ts";
@@ -64,6 +63,49 @@ async function organizeTag(tag: string, usage: TagUsage[]): Promise<void> {
   else await renameProjectTag(tag, name);
 }
 
+function CardDeleteControl({ cardId }: { cardId: string }) {
+  const [asking, setAsking] = useState(false);
+  if (asking) {
+    return (
+      <div
+        class="inspector__delete-confirm"
+        data-testid="card-delete-confirm"
+        role="group"
+        aria-label={t("inspector.card.delete.confirm")}
+      >
+        <span>{t("inspector.card.delete.confirm")}</span>
+        <button
+          type="button"
+          class="inspector__delete-cancel"
+          data-testid="card-delete-no"
+          onClick={() => setAsking(false)}
+        >
+          {t("board.frame.delete.no")}
+        </button>
+        <button
+          type="button"
+          class="inspector__delete-yes"
+          data-testid="card-delete-yes"
+          onClick={() => void removeCard(cardId)}
+        >
+          {t("board.frame.delete.yes")}
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      class="inspector__delete"
+      data-testid="card-delete"
+      title={t("inspector.delete.hint")}
+      onClick={() => setAsking(true)}
+    >
+      {t("inspector.card.delete")}
+    </button>
+  );
+}
+
 function HistoryEntry() {
   const replaying = isReplaying.value;
   const steps = replayStepList.value;
@@ -74,6 +116,7 @@ function HistoryEntry() {
           type="button"
           data-testid="replay-exit"
           class="inspector__history-btn"
+          title={t("inspector.history.exit")}
           onClick={() => clearReplay()}
         >
           {t("inspector.history.exit")}
@@ -165,7 +208,7 @@ function TagField(props: {
       <span>
         {bulk
           ? t("inspector.tag.bulk.label", { count: ids.length })
-          : t("inspector.tag.label", { limit: TAG_KIND_LIMIT })}
+          : t("inspector.tag.label")}
       </span>
       {attached.length > 0 ? (
         <div class="inspector__tag-chips">
@@ -177,11 +220,10 @@ function TagField(props: {
                 class={`inspector__tag-chip${unsettled ? " is-unsettled" : ""}`}
                 title={unsettled ? t("inspector.tag.unsettled.title") : tag}
               >
-                <span class="inspector__tag-chip-label">#{tag}</span>
                 {unsettled ? (
                   <button
                     type="button"
-                    class="inspector__tag-organize-btn"
+                    class="inspector__tag-chip-label inspector__tag-chip-organize"
                     disabled={props.disabled}
                     title={t("inspector.tag.organize.title")}
                     onClick={(event) => {
@@ -190,14 +232,21 @@ function TagField(props: {
                       if (!props.disabled) void organizeTag(tag, usage);
                     }}
                   >
-                    {t("inspector.tag.organize.label")}
+                    #{tag}
                   </button>
-                ) : null}
+                ) : (
+                  <span class="inspector__tag-chip-label">#{tag}</span>
+                )}
                 <button
                   type="button"
                   class="inspector__tag-chip-remove"
                   disabled={props.disabled}
                   aria-label={
+                    bulk
+                      ? t("inspector.tag.bulk.remove", { tag })
+                      : t("inspector.tag.remove", { tag })
+                  }
+                  title={
                     bulk
                       ? t("inspector.tag.bulk.remove", { tag })
                       : t("inspector.tag.remove", { tag })
@@ -307,6 +356,7 @@ function InspectorEditor() {
   const [storyUntil, setStoryUntil] = useState("");
   const labelProps = useLinkLabelDraft(link, replaying);
   const titleRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
   const prevCardIdRef = useRef<string | undefined>();
   const fieldsRef = useRef({
     title: "",
@@ -461,6 +511,23 @@ function InspectorEditor() {
   }, [singleCardEditId, saveCardFields]);
 
   useEffect(() => {
+    const el = bodyRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [body, card?.id]);
+
+  useEffect(() => {
+    if (!card?.id) return;
+    const inspector = titleRef.current?.closest(".inspector");
+    const panel = inspector?.closest(
+      ".right-panel-b__content, .phone-inspector",
+    );
+    if (panel instanceof HTMLElement) panel.scrollTop = 0;
+    if (inspector instanceof HTMLElement) inspector.scrollTop = 0;
+  }, [card?.id]);
+
+  useEffect(() => {
     if (!card?.id) return;
     if (!consumeInspectorTitleFocus()) return;
     const focusTitle = () => {
@@ -582,17 +649,12 @@ function InspectorEditor() {
 
   return (
     <aside class="inspector" aria-label={t("inspector.label")}>
-      <div class="section-heading">
-        <div>
-          <span class="eyebrow">
-            {replaying ? t("stream.eyebrow") : t("inspector.eyebrow")}
-          </span>
-          <h2>
-            {card.role === "thought"
-              ? t("inspector.card.thought")
-              : t("inspector.card.finding")}
-          </h2>
-        </div>
+      <div class="section-heading inspector__heading">
+        <h2 class="inspector__sr-only">
+          {card.role === "thought"
+            ? t("inspector.card.thought")
+            : t("inspector.card.finding")}
+        </h2>
         <div class="inspector__heading-tools">
           <CardRoleToggle
             cardId={card.id}
@@ -612,6 +674,7 @@ function InspectorEditor() {
                 data-testid="inspector-card-size-m"
                 aria-pressed={card.size !== "l"}
                 aria-label={t("inspector.size.medium")}
+                title={t("inspector.size.medium.tip")}
                 disabled={replaying}
                 onClick={() => void updateCardSize(card.id, "m")}
               >
@@ -636,6 +699,7 @@ function InspectorEditor() {
                 data-testid="inspector-card-size-l"
                 aria-pressed={card.size === "l"}
                 aria-label={t("inspector.size.large")}
+                title={t("inspector.size.large.tip")}
                 disabled={replaying}
                 onClick={() => void updateCardSize(card.id, "l")}
               >
@@ -656,13 +720,14 @@ function InspectorEditor() {
           </div>
         </div>
       </div>
-      <label class="inspector__field">
-        <span>{t("capture.title.label")}</span>
+      <label class="inspector__field inspector__field--title">
+        <span class="inspector__sr-only">{t("capture.title.label")}</span>
         <input
           ref={titleRef}
           type="text"
           data-testid="inspector-title"
           value={title}
+          placeholder={t("inspector.title.placeholder")}
           disabled={replaying}
           {...fieldHandlers("title")}
         />
@@ -674,15 +739,61 @@ function InspectorEditor() {
           disabled={replaying}
         />
       ) : null}
+      <label
+        class={`inspector__field inspector__field--body${
+          body.trim() ? "" : " is-empty"
+        }`}
+      >
+        <span class="inspector__sr-only">{t("capture.body.label")}</span>
+        <textarea
+          ref={bodyRef}
+          data-testid="inspector-body"
+          rows={body.trim() ? 4 : 1}
+          value={body}
+          placeholder={t("inspector.body.placeholder")}
+          disabled={replaying}
+          {...fieldHandlers("body")}
+        />
+      </label>
       <TagField cardId={card.id} tags={card.tags} disabled={replaying} />
-      <label class="inspector__field">
+      <div
+        class={`inspector__field${
+          storyWhen.trim() || storyUntil.trim() ? "" : " is-empty"
+        }`}
+      >
+        <span>{t("stream.storyWhen.label")}</span>
+        <div class="inspector__story-when-row">
+          <input
+            type="text"
+            data-testid="inspector-story-when"
+            value={storyWhen}
+            placeholder={t("inspector.storyWhen.placeholder")}
+            disabled={replaying}
+            aria-label={t("capture.storyWhen.label")}
+            {...fieldHandlers("storyWhen")}
+          />
+          <span class="inspector__story-when-sep" aria-hidden="true">
+            〜
+          </span>
+          <input
+            type="text"
+            data-testid="inspector-story-until"
+            value={storyUntil}
+            placeholder={t("inspector.storyUntil.placeholder")}
+            disabled={replaying}
+            aria-label={t("capture.storyUntil.label")}
+            {...fieldHandlers("storyUntil")}
+          />
+        </div>
+      </div>
+      <label class={`inspector__field${url.trim() ? "" : " is-empty"}`}>
         <span>{t("capture.source.label")}</span>
         <div class="inspector__url-row">
           <input
             type="url"
             data-testid="inspector-url"
             value={url}
-            placeholder="https://"
+            placeholder={t("inspector.url.placeholder")}
             disabled={replaying}
             {...fieldHandlers("url")}
           />
@@ -730,45 +841,6 @@ function InspectorEditor() {
           <img src={ogpImage} alt="OGP preview" loading="lazy" />
         </div>
       ) : null}
-      <div class="inspector__field">
-        <span>{t("stream.storyWhen.label")}</span>
-        <div class="inspector__story-when-row">
-          <input
-            type="text"
-            data-testid="inspector-story-when"
-            value={storyWhen}
-            placeholder={t("inspector.storyWhen.placeholder")}
-            disabled={replaying}
-            aria-label={t("capture.storyWhen.label")}
-            {...fieldHandlers("storyWhen")}
-          />
-          <span class="inspector__story-when-sep" aria-hidden="true">
-            〜
-          </span>
-          <input
-            type="text"
-            data-testid="inspector-story-until"
-            value={storyUntil}
-            placeholder={t("inspector.storyUntil.placeholder")}
-            disabled={replaying}
-            aria-label={t("capture.storyUntil.label")}
-            {...fieldHandlers("storyUntil")}
-          />
-        </div>
-      </div>
-      <p class="inspector__hint inspector__hint--inline">
-        {t("inspector.storyWhen.hint")}
-      </p>
-      <label class="inspector__field">
-        <span>{t("capture.body.label")}</span>
-        <textarea
-          data-testid="inspector-body"
-          rows={6}
-          value={body}
-          disabled={replaying}
-          {...fieldHandlers("body")}
-        />
-      </label>
       <div class="inspector__field">
         <CardImageField
           cardId={card.id}
@@ -852,18 +924,11 @@ function InspectorEditor() {
               {t("inspector.dig.start")}
             </button>
           )}
-          <button
-            type="button"
-            class="inspector__danger"
-            data-testid="card-delete"
-            onClick={() => removeCard(card.id)}
-          >
-            {t("inspector.card.delete")}
-          </button>
-          <p class="inspector__hint">{t("inspector.delete.hint")}</p>
+          <HistoryEntry />
+          <CardDeleteControl cardId={card.id} />
         </>
       )}
-      <HistoryEntry />
+      {replaying ? <HistoryEntry /> : null}
     </aside>
   );
 }

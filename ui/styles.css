@@ -1378,6 +1378,22 @@
     color: var(--muted);
     font-size: var(--text-sm);
   }
+  .inspector__sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  .inspector__heading {
+    justify-content: flex-end;
+    border-bottom: 0;
+    padding-bottom: var(--space-2);
+  }
   .inspector__field {
     display: grid;
     gap: var(--space-2);
@@ -1387,21 +1403,66 @@
     font-weight: 500;
   }
   .inspector__field input,
-  .inspector__field textarea {
+  .inspector__field textarea,
+  .inspector__field select {
     width: 100%;
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     padding: var(--space-2) var(--space-3);
     background: var(--bg);
     color: var(--ink);
-    font: inherit;
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 400;
+    line-height: 1.5;
     resize: vertical;
   }
   .inspector__field input:focus,
-  .inspector__field textarea:focus {
+  .inspector__field textarea:focus,
+  .inspector__field select:focus {
     outline: 0;
     border-color: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+  .inspector__field--title {
+    margin-top: var(--space-2);
+  }
+  .inspector__field--title input {
+    border: 0;
+    border-bottom: 1px solid transparent;
+    border-radius: 0;
+    padding: var(--space-1) 0;
+    background: transparent;
+    box-shadow: none;
+    font-size: var(--text-xl);
+    font-weight: 700;
+    line-height: 1.35;
+  }
+  .inspector__field--title input:hover {
+    border-bottom-color: var(--line);
+  }
+  .inspector__field--title input:focus {
+    border-bottom-color: var(--accent);
+    box-shadow: none;
+  }
+  .inspector__field--body textarea {
+    border: 0;
+    background: var(--bg-soft);
+    font-size: var(--text-lg);
+    font-weight: 400;
+    line-height: 1.7;
+    resize: none;
+    overflow: hidden;
+    min-height: var(--space-8);
+  }
+  .inspector__field--body.is-empty textarea {
+    background: transparent;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .inspector__field--body textarea:focus {
+    background: var(--bg-soft);
+    box-shadow: none;
   }
   .inspector__story-when-row {
     display: flex;
@@ -1522,13 +1583,15 @@
     gap: var(--space-2);
   }
   .card-image-field__actions button {
+    min-height: var(--space-8);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     padding: var(--space-2) var(--space-2);
     background: var(--bg);
     color: var(--ink);
-    font: inherit;
-    font-size: var(--text-sm);
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 400;
     cursor: pointer;
   }
   .card-image-field__actions button:hover:not(:disabled) {
@@ -1684,8 +1747,10 @@
   .inspector__size-toggle button {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 26px;
+    width: var(--space-8);
+    height: var(--space-8);
+    min-width: var(--space-8);
+    min-height: var(--space-8);
     border: 0;
     border-radius: var(--radius-sm);
     padding: 0;
@@ -2520,13 +2585,16 @@
   }
   .inspector__history-btn {
     width: 100%;
-    height: 34px;
+    min-height: var(--space-8);
+    height: var(--space-8);
     padding: 0 var(--space-3);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     background: var(--bg);
     color: var(--ink);
-    font: 600 var(--text-sm) "IBM Plex Sans JP", sans-serif;
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 600;
     cursor: pointer;
   }
   .inspector__history-btn:hover {
@@ -3092,16 +3160,15 @@
   .board__canvas.is-linking {
     cursor: crosshair;
   }
-  .inspector__tag-organize-btn {
+  .inspector__tag-chip-organize {
     border: 0;
-    border-left: 1px solid var(--line-strong);
-    padding: 0 var(--space-2);
-    background: var(--bg);
-    color: var(--muted);
-    font: 500 var(--text-xs)/1.2 "IBM Plex Sans JP", sans-serif;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
+    min-height: var(--space-8);
   }
-  .inspector__tag-organize-btn:hover:not(:disabled) {
+  .inspector__tag-chip-organize:hover:not(:disabled) {
     color: var(--ink);
   }
   .inspector__url-row {
@@ -3115,12 +3182,15 @@
   }
   .inspector__ogp-btn {
     flex-shrink: 0;
+    min-height: var(--space-8);
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--ink-muted);
-    font: var(--text-xs) "IBM Plex Sans JP", sans-serif;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 400;
     cursor: pointer;
     white-space: nowrap;
   }
@@ -3147,23 +3217,26 @@
   .inspector__dig {
     margin: var(--space-2) var(--space-4) 0;
     display: block;
-    width: calc(100% - 32px);
-    border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--line-strong));
+    width: calc(100% - var(--space-8));
+    min-height: var(--space-8);
+    border: 1px solid var(--line-strong);
     border-radius: var(--radius-sm);
     padding: var(--space-2) var(--space-3);
     background: transparent;
-    color: color-mix(in srgb, var(--warn) 75%, var(--ink));
-    font: 600 var(--text-sm) "IBM Plex Sans JP", sans-serif;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 600;
     cursor: pointer;
     text-align: left;
   }
   .inspector__dig:hover {
-    border-color: var(--warn);
-    background: color-mix(in srgb, var(--warn) 10%, var(--bg));
+    border-color: var(--muted);
+    background: var(--bg-soft);
   }
   .inspector__dig.is-active {
-    border-color: color-mix(in srgb, var(--warn) 45%, var(--line-strong));
-    background: color-mix(in srgb, var(--warn) 10%, var(--bg));
+    border-color: var(--line);
+    background: var(--bg-soft);
     cursor: default;
     font-weight: 500;
   }
@@ -3174,8 +3247,56 @@
     padding: var(--space-2) var(--space-3);
     background: transparent;
     color: var(--danger);
-    font: 600 var(--text-sm) "IBM Plex Sans JP", sans-serif;
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 600;
     cursor: pointer;
+  }
+  .inspector__delete {
+    display: block;
+    margin: var(--space-6) var(--space-4) var(--space-2);
+    padding: var(--space-1) 0;
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: var(--text-sm);
+    font-weight: 400;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .inspector__delete:hover {
+    color: var(--ink);
+  }
+  .inspector__delete-confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    margin: var(--space-6) var(--space-4) var(--space-2);
+    color: var(--ink);
+    font-size: var(--text-md);
+    font-weight: 500;
+  }
+  .inspector__delete-cancel,
+  .inspector__delete-yes {
+    min-height: var(--space-8);
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .inspector__delete-cancel {
+    border: 1px solid var(--line-strong);
+    color: var(--ink);
+  }
+  .inspector__delete-yes {
+    border: 1px solid var(--danger);
+    color: var(--danger);
   }
   .inspector__hint {
     margin: var(--space-2) var(--space-4) 0;
@@ -3185,15 +3306,6 @@
   .inspector__hint--inline {
     margin-top: var(--space-1);
   }
-  .inspector__field select {
-    width: 100%;
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    padding: var(--space-2) var(--space-2);
-    font: 500 var(--text-sm) "IBM Plex Sans JP", sans-serif;
-    color: var(--ink);
-    background: var(--bg);
-  }
   .inspector__tag-chips {
     display: flex;
     flex-wrap: wrap;
@@ -3202,11 +3314,15 @@
   .inspector__tag-chip {
     display: inline-flex;
     align-items: stretch;
+    min-height: var(--space-8);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-xs);
     background: var(--accent-soft);
     color: var(--link);
-    font: 500 var(--text-sm)/1.3 "IBM Plex Sans JP", sans-serif;
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 500;
+    line-height: 1.3;
     overflow: hidden;
   }
   .inspector__tag-chip.is-unsettled {
@@ -3215,19 +3331,25 @@
     color: var(--muted);
   }
   .inspector__tag-chip-label {
+    display: inline-flex;
+    align-items: center;
     padding: var(--space-1) var(--space-2);
-    pointer-events: none;
     user-select: none;
   }
   .inspector__tag-chip-remove {
-    flex: 0 0 22px;
-    width: 22px;
+    flex: 0 0 var(--space-8);
+    width: var(--space-8);
+    min-width: var(--space-8);
+    min-height: var(--space-8);
     border: 0;
     border-left: 1px solid var(--line-strong);
     padding: 0;
     background: transparent;
     color: var(--muted);
-    font: 600 var(--text-sm)/1 "IBM Plex Sans JP", sans-serif;
+    font-family: inherit;
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: 1;
     cursor: pointer;
   }
   .inspector__tag-chip-remove:hover:not(:disabled) {
@@ -3258,8 +3380,10 @@
   .inspector__outcome-toggle-btn {
     display: grid;
     place-items: center;
-    width: 28px;
-    height: 26px;
+    width: var(--space-8);
+    height: var(--space-8);
+    min-width: var(--space-8);
+    min-height: var(--space-8);
     border: 0;
     border-radius: var(--radius-sm);
     padding: 0;
@@ -3363,6 +3487,9 @@
   }
   .stream-card__meta-tools .inspector__outcome-toggle {
     justify-content: flex-end;
+  }
+  .inspector__tag-input-wrap input {
+    min-height: var(--space-8);
   }
   .inspector__tag-input-wrap {
     position: relative;
@@ -3864,6 +3991,7 @@
   /* ── pattern B: right panel swap ──────────────────────────── */
   .right-panel-b__new-btn {
     margin: 0;
+    min-height: var(--space-8);
     padding: var(--space-1) var(--space-2);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-xs);
@@ -4034,19 +4162,21 @@
 
   /* closed 状態 */
   .right-panel-b--closed {
-    width: 28px;
+    width: var(--space-8);
   }
   .contemplate-main.has-right-panel-b--closed {
-    grid-template-columns: minmax(0, 1fr) 28px;
+    grid-template-columns: minmax(0, 1fr) var(--space-8);
   }
 
   /* トグルボタン: left panel の side-toggle と同スタイル */
   .right-panel-b__toggle {
     display: grid;
     place-items: center;
-    flex: 0 0 28px;
+    flex: 0 0 var(--space-8);
     align-self: stretch;
-    width: 28px;
+    width: var(--space-8);
+    min-width: var(--space-8);
+    min-height: var(--space-8);
     margin: 0;
     border: 0;
     border-left: 1px solid var(--line-strong);
@@ -4064,7 +4194,7 @@
 
   /* ── pattern B: コンテンツエリア ─────────────────────────── */
   .right-panel-b__content {
-    flex: 0 0 492px;       /* 520px - 28px toggle = 492px 固定幅 */
+    flex: 0 0 calc(520px - var(--space-8));
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -4358,6 +4488,13 @@
       overflow: auto;
       border-left: 0;
     }
+    .phone-inspector .inspector__heading {
+      padding: var(--space-2) var(--space-3);
+    }
+    .phone-inspector .inspector__field {
+      margin-left: var(--space-3);
+      margin-right: var(--space-3);
+    }
     .frame__face {
       pointer-events: auto;
     }
@@ -4377,11 +4514,18 @@
   /* 低い横向きでも P2 のまま、ボードの下に1行の記録欄を置く */
   @media (max-width: 800px) and (max-height: 500px) {
     .phone-inspector {
-      height: 140px;
-      max-height: 140px;
+      height: 188px;
+      max-height: 188px;
+    }
+    .phone-inspector .inspector__heading {
+      padding: var(--space-1) var(--space-2);
+    }
+    .phone-inspector .inspector__field--title {
+      margin-top: 0;
+      margin-bottom: var(--space-1);
     }
     .contemplate-main > .right-panel-b.is-phone-inspector {
-      max-height: 148px;
+      max-height: 196px;
     }
     .contemplate-main > .right-panel-b.is-phone-staging {
       max-height: min(46%, calc(100% - 80px));

@@ -77,8 +77,13 @@ import { Stream } from "./stream.tsx";
 const captureFloatOpen = signal(false);
 const captureRightOpen = signal(true);
 
-// ?ui=a/b/c/d で切り替え（比較検討用）
-const UI_VARIANT = new URLSearchParams(location.search).get("ui") ?? "b";
+function isLocalDevHost(): boolean {
+  return location.hostname === "localhost" || location.hostname === "127.0.0.1";
+}
+
+// ?ui=a/b/c/d で切り替え（比較検討用。開発ホストだけ）
+const requestedUi = new URLSearchParams(location.search).get("ui");
+const UI_VARIANT = isLocalDevHost() && requestedUi ? requestedUi : "b";
 
 const INSTALL_TIP_KEY = "argboard.installTipDismissed";
 
@@ -738,6 +743,7 @@ function RightPanelB() {
           type="button"
           class="right-panel-b__toggle"
           aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
+          title={isOpen ? t("main.right.close") : t("main.right.open")}
           onClick={() => {
             captureRightOpen.value = !captureRightOpen.value;
           }}
@@ -892,6 +898,7 @@ function CaptureModal() {
 
 // ── バリアント表示バッジ ─────────────────────────────────
 function UiVariantBadge() {
+  if (!isLocalDevHost() || !requestedUi) return null;
   const labels: Record<string, string> = {
     a: "A: side-chrome＋",
     b: t("main.variant.b"),
@@ -1116,8 +1123,7 @@ if (isTest) {
   };
   document.documentElement.dataset.test = "true";
 } else if ("serviceWorker" in navigator) {
-  const localDev =
-    location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  const localDev = isLocalDevHost();
   if (localDev) {
     // Local verify: an old shell worker makes every reload look stale.
     void navigator.serviceWorker.getRegistrations().then((registrations) => {

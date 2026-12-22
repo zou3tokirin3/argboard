@@ -273,7 +273,7 @@ for (const screen of [
       await expect(page.getByTestId("board-show-all")).toBeVisible();
       await expect(page.getByTestId("side-open")).toBeVisible();
       await expect(page.getByTestId("project-menu-toggle")).toBeVisible();
-      await expect(page.locator(".ui-variant-badge")).toBeVisible();
+      await expect(page.locator(".ui-variant-badge")).toHaveCount(0);
 
       const before = (await apiState(page)).boards[0]!.frames![0];
       const zoomBefore = (await apiState(page)).boards[0]!.viewport?.zoom ?? 1;
