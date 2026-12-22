@@ -38,6 +38,7 @@ import {
   panelPhase,
   pasteExploreImage,
   patchExploreImageDraft,
+  pendingCardDeleteIds,
   phoneInspectorVisible,
   pickAndImportProject,
   placeCardOnBoard,
@@ -46,7 +47,6 @@ import {
   projectName,
   projectSummaries,
   refreshProjectSummaries,
-  removeCard,
   removeLink,
   renameProject,
   retrySave,
@@ -55,12 +55,14 @@ import {
   selectCardFromBoard,
   selectCardFromStream,
   selectedCardId,
+  selectedCardIds,
   selectedFrameId,
   selectedLinkId,
   selectSingleCard,
   setAppMode,
   setBoardViewportLocal,
   setPanelPhase,
+  setSelectedCards,
   shareLink,
   shareProject,
   spawnThoughtFromLink,
@@ -77,8 +79,13 @@ import { Stream } from "./stream.tsx";
 const captureFloatOpen = signal(false);
 const captureRightOpen = signal(true);
 
-// ?ui=a/b/c/d で切り替え（比較検討用）
-const UI_VARIANT = new URLSearchParams(location.search).get("ui") ?? "b";
+function isLocalDevHost(): boolean {
+  return location.hostname === "localhost" || location.hostname === "127.0.0.1";
+}
+
+// ?ui=a/b/c/d で切り替え（比較検討用。開発ホストだけ）
+const requestedUi = new URLSearchParams(location.search).get("ui");
+const UI_VARIANT = isLocalDevHost() && requestedUi ? requestedUi : "b";
 
 const INSTALL_TIP_KEY = "argboard.installTipDismissed";
 
@@ -179,6 +186,7 @@ declare global {
       selectCardFromStream: (cardId: string) => void;
       selectCardFromBoard: (cardId: string) => void;
       selectSingleCard: (cardId: string) => void;
+      setSelectedCards: (ids: readonly string[]) => void;
       setBoardViewportLocal: (viewport: {
         x: number;
         y: number;
@@ -693,6 +701,7 @@ function RightPanelB() {
 
   useEffect(() => {
     phoneInspectorVisible.value = phoneInspectorShown;
+    if (!phoneInspectorShown) pendingCardDeleteIds.value = [];
     return () => {
       phoneInspectorVisible.value = false;
     };
@@ -739,7 +748,9 @@ function RightPanelB() {
           aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
           title={isOpen ? t("main.right.close") : t("main.right.open")}
           onClick={() => {
-            captureRightOpen.value = !captureRightOpen.value;
+            const next = !captureRightOpen.value;
+            captureRightOpen.value = next;
+            if (!next) pendingCardDeleteIds.value = [];
           }}
         >
           {isOpen ? "»" : "«"}
@@ -892,9 +903,7 @@ function CaptureModal() {
 
 // ── バリアント表示バッジ ─────────────────────────────────
 function UiVariantBadge() {
-  const localDev =
-    location.hostname === "localhost" || location.hostname === "127.0.0.1";
-  if (!localDev) return null;
+  if (!isLocalDevHost() || !requestedUi) return null;
   const labels: Record<string, string> = {
     a: "A: side-chrome＋",
     b: t("main.variant.b"),
@@ -1026,6 +1035,11 @@ function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (moveChromeTab(event)) return;
+      if (event.key === "Escape" && pendingCardDeleteIds.value.length) {
+        event.preventDefault();
+        pendingCardDeleteIds.value = [];
+        return;
+      }
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
       const input =
@@ -1071,10 +1085,19 @@ function App() {
         void removeLink(linkId);
         return;
       }
-      const cardId = selectedCardId.value;
-      if (!cardId) return;
+      const ids = selectedCardIds.value.length
+        ? [...selectedCardIds.value]
+        : selectedCardId.value
+          ? [selectedCardId.value]
+          : [];
+      if (!ids.length || isReplaying.value) return;
       event.preventDefault();
-      void removeCard(cardId);
+      if (isNarrowScreen()) {
+        if (!phoneInspectorVisible.value) return;
+      } else if (!captureRightOpen.value) {
+        captureRightOpen.value = true;
+      }
+      pendingCardDeleteIds.value = ids;
     }
     globalThis.addEventListener("keydown", onKeyDown, true);
     return () => globalThis.removeEventListener("keydown", onKeyDown, true);
@@ -1115,12 +1138,12 @@ if (isTest) {
     selectCardFromStream,
     selectCardFromBoard,
     selectSingleCard,
+    setSelectedCards,
     setBoardViewportLocal,
   };
   document.documentElement.dataset.test = "true";
 } else if ("serviceWorker" in navigator) {
-  const localDev =
-    location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  const localDev = isLocalDevHost();
   if (localDev) {
     // Local verify: an old shell worker makes every reload look stale.
     void navigator.serviceWorker.getRegistrations().then((registrations) => {

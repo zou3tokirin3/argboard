@@ -34,6 +34,7 @@ export function CardRoleToggle({
           data-testid={`${testIdPrefix}-card-role-finding`}
           aria-pressed={!isThought}
           aria-label={t("stream.role.finding")}
+          title={t("cardRole.finding.tip")}
           disabled={replaying}
           onClick={(event) => {
             event.stopPropagation();
@@ -53,6 +54,7 @@ export function CardRoleToggle({
           data-testid={`${testIdPrefix}-card-role-thought`}
           aria-pressed={isThought}
           aria-label={t("capture.intent.thought.label")}
+          title={t("cardRole.thought.tip")}
           disabled={replaying}
           onClick={(event) => {
             event.stopPropagation();

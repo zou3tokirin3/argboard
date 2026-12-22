@@ -155,6 +155,8 @@ export const imageReferenceCaptureMode =
 export const selectedCardId = signal<string | null>(null);
 /** Session-only multi-select (T032). Primary is selectedCardId (last id). */
 export const selectedCardIds = signal<string[]>([]);
+/** Card ids waiting for delete confirm. Session-only. */
+export const pendingCardDeleteIds = signal<string[]>([]);
 export const selectedLinkId = signal<string | null>(null);
 /** Session-only. Exclusive with card and link selection. */
 export const selectedFrameId = signal<string | null>(null);
@@ -176,12 +178,16 @@ export function setSelectedCards(ids: readonly string[]): void {
   selectedCardId.value = unique[unique.length - 1] ?? null;
   selectedLinkId.value = null;
   selectedFrameId.value = null;
+  if (pendingCardDeleteIds.value.length) {
+    pendingCardDeleteIds.value = [];
+  }
 }
 
 export function clearCardSelection(): void {
   selectedCardIds.value = [];
   selectedCardId.value = null;
   selectedFrameId.value = null;
+  pendingCardDeleteIds.value = [];
 }
 
 export function selectFrame(frameId: string): void {
@@ -521,6 +527,7 @@ export function enterReplay(): void {
   clearFocusView();
   const steps = replaySteps(birthed);
   if (steps.length === 0) return;
+  pendingCardDeleteIds.value = [];
   replayIndex.value = 0;
 }
 
@@ -2026,6 +2033,9 @@ export async function removeCard(cardId: string): Promise<void> {
   }
   if (revealCardId.value === cardId) revealCardId.value = null;
   if (exploreComposeCardId.value === cardId) closeExploreCompose();
+  if (pendingCardDeleteIds.value.includes(cardId)) {
+    pendingCardDeleteIds.value = [];
+  }
   if (diggingCardId.value === cardId) stopDigging();
   const origin = focusOrigin.value;
   if (origin?.kind === "card" && origin.cardId === cardId) clearFocusView();

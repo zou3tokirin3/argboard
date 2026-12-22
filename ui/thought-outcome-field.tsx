@@ -73,6 +73,7 @@ export function ThoughtOutcomeField({
                 data-testid={`${testIdPrefix}-outcome-${value}`}
                 aria-pressed={active}
                 aria-label={thoughtOutcomeLabel(value)}
+                title={outcomeTip(value, active)}
                 disabled={disabled}
                 onClick={(event) => {
                   event.stopPropagation();
