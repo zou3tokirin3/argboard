@@ -69,11 +69,16 @@ test("board follows the log filter only while reflection is on", async () => {
     assert.deepEqual(lit(), ["finding", "other", "thought"]);
     state.selectedLinkId.value = null;
 
-    // The query typed by tag focus is ignored; focus still narrows.
+    // Tag focus does not type into search; focus still narrows the board.
     state.findingOnly.value = false;
     state.setFocusViewByTag("clue");
+    assert.equal(state.search.value, "");
     state.expandFocusHops();
     assert.deepEqual(lit(), ["finding", "thought"]);
+    assert.deepEqual(
+      state.filteredCards.value.map((card) => card.id).sort(),
+      ["finding"],
+    );
     state.clearFocusView();
 
     // A card made under the filter stays lit until the filter changes.
