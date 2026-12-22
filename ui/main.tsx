@@ -38,6 +38,7 @@ import {
   panelPhase,
   pasteExploreImage,
   patchExploreImageDraft,
+  pendingCardDeleteId,
   phoneInspectorVisible,
   pickAndImportProject,
   placeCardOnBoard,
@@ -46,7 +47,6 @@ import {
   projectName,
   projectSummaries,
   refreshProjectSummaries,
-  removeCard,
   removeLink,
   renameProject,
   retrySave,
@@ -1030,6 +1030,11 @@ function App() {
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (moveChromeTab(event)) return;
+      if (event.key === "Escape" && pendingCardDeleteId.value) {
+        event.preventDefault();
+        pendingCardDeleteId.value = null;
+        return;
+      }
       if (event.key !== "Delete" && event.key !== "Backspace") return;
       const target = event.target;
       const input =
@@ -1076,9 +1081,9 @@ function App() {
         return;
       }
       const cardId = selectedCardId.value;
-      if (!cardId) return;
+      if (!cardId || isReplaying.value) return;
       event.preventDefault();
-      void removeCard(cardId);
+      pendingCardDeleteId.value = cardId;
     }
     globalThis.addEventListener("keydown", onKeyDown, true);
     return () => globalThis.removeEventListener("keydown", onKeyDown, true);

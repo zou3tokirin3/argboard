@@ -931,6 +931,8 @@ test("frame can be deleted from the name field, the delete button, and keys", as
 
     await page.locator(`${node(a!)} .board-node__paper`).click();
     await page.keyboard.press("Backspace");
+    await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+    await page.getByTestId("card-delete-yes").click();
     now = await state(page);
     expect(now.cards).toHaveLength(1);
     expect(now.boards[0]!.frames).toHaveLength(1);

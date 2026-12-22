@@ -142,6 +142,7 @@ export const ja = {
   "inspector.tag.unsettled.title": "未定着（1枚のみ）",
   "inspector.tag.organize.title": "改名または統合",
   "inspector.tag.organize.label": "タグを整理",
+  "inspector.tag.organize.pick": "整理するタグ",
   "inspector.tag.bulk.placeholder": "選んだカードへタグを付ける…",
   "inspector.tag.placeholder": "タグを付ける…",
   "inspector.tag.unsettled": "未定着",
@@ -174,6 +175,7 @@ export const ja = {
   "inspector.ogp.title": "OGPからタイトルを取得",
   "inspector.ogp.label": "タイトル取得",
   "inspector.storyWhen.placeholder": "起点 例: 12:34",
+  "inspector.storyWhen.empty": "＋ 作中時間を書く",
   "inspector.storyUntil.placeholder": "帯の端 例: 13:00 / 20min",
   "inspector.storyWhen.hint":
     "発見ログ左の時刻は壁時計。作中は上へ。帯の端が空なら点",
@@ -187,6 +189,7 @@ export const ja = {
   "inspector.title.placeholder": "題名",
   "inspector.body.placeholder": "＋ 本文を書く",
   "inspector.url.placeholder": "＋ URLを書く",
+  "inspector.image.empty": "＋ スクショを付ける",
   "inspector.tag.merge.prompt":
     "「{tag}」を改名、または既存名で統合（{others}）",
   "inspector.tag.rename.prompt": "「{tag}」の新しい名前",

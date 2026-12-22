@@ -155,6 +155,8 @@ export const imageReferenceCaptureMode =
 export const selectedCardId = signal<string | null>(null);
 /** Session-only multi-select (T032). Primary is selectedCardId (last id). */
 export const selectedCardIds = signal<string[]>([]);
+/** Card id waiting for delete confirm. Session-only. */
+export const pendingCardDeleteId = signal<string | null>(null);
 export const selectedLinkId = signal<string | null>(null);
 /** Session-only. Exclusive with card and link selection. */
 export const selectedFrameId = signal<string | null>(null);
@@ -176,12 +178,19 @@ export function setSelectedCards(ids: readonly string[]): void {
   selectedCardId.value = unique[unique.length - 1] ?? null;
   selectedLinkId.value = null;
   selectedFrameId.value = null;
+  if (
+    pendingCardDeleteId.value &&
+    pendingCardDeleteId.value !== selectedCardId.value
+  ) {
+    pendingCardDeleteId.value = null;
+  }
 }
 
 export function clearCardSelection(): void {
   selectedCardIds.value = [];
   selectedCardId.value = null;
   selectedFrameId.value = null;
+  pendingCardDeleteId.value = null;
 }
 
 export function selectFrame(frameId: string): void {
@@ -2018,6 +2027,7 @@ export async function removeCard(cardId: string): Promise<void> {
   }
   if (revealCardId.value === cardId) revealCardId.value = null;
   if (exploreComposeCardId.value === cardId) closeExploreCompose();
+  if (pendingCardDeleteId.value === cardId) pendingCardDeleteId.value = null;
   if (diggingCardId.value === cardId) stopDigging();
   const origin = focusOrigin.value;
   if (origin?.kind === "card" && origin.cardId === cardId) clearFocusView();

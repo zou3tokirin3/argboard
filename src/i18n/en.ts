@@ -145,6 +145,7 @@ export const en = {
   "inspector.tag.unsettled.title": "Unsettled (one card only)",
   "inspector.tag.organize.title": "Rename or merge",
   "inspector.tag.organize.label": "Organize tags",
+  "inspector.tag.organize.pick": "Tag to organize",
   "inspector.tag.bulk.placeholder": "Add a tag to the selected cards…",
   "inspector.tag.placeholder": "Add a tag…",
   "inspector.tag.unsettled": "Unsettled",
@@ -178,6 +179,7 @@ export const en = {
   "inspector.ogp.title": "Get the title from OGP",
   "inspector.ogp.label": "Get title",
   "inspector.storyWhen.placeholder": "Start, e.g. 12:34",
+  "inspector.storyWhen.empty": "+ Add story time",
   "inspector.storyUntil.placeholder": "Span end, e.g. 13:00 / 20min",
   "inspector.storyWhen.hint":
     "Times on the left of the discovery log use the wall clock. Enter story time above. Leave the span end empty for a point in time",
@@ -191,6 +193,7 @@ export const en = {
   "inspector.title.placeholder": "Title",
   "inspector.body.placeholder": "+ Write the body",
   "inspector.url.placeholder": "+ Add a URL",
+  "inspector.image.empty": "+ Attach a screenshot",
   "inspector.tag.merge.prompt":
     "Rename “{tag}”, or merge using an existing name ({others})",
   "inspector.tag.rename.prompt": "New name for “{tag}”",

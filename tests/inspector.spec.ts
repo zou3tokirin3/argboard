@@ -53,7 +53,7 @@ const SEED = {
       tags: ["17"],
       foundAt: 2000,
     },
-    { id: "empty", title: "改札の看板", foundAt: 3000 },
+    { id: "empty", title: "改札の看板", foundAt: 3000, tags: ["駅"] },
   ],
   links: [
     {
@@ -156,7 +156,21 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
     const tagRemove = page.locator(".inspector__tag-chip-remove").first();
     const tagBox = await tagRemove.boundingBox();
     expect(tagBox?.height ?? 0).toBeGreaterThanOrEqual(32);
-    await expect(inspector.getByRole("button", { name: "整理" })).toHaveCount(0);
+    await expect(page.getByTestId("inspector-tag-organize")).toBeVisible();
+    await expect(page.getByTestId("inspector-tag-organize")).toHaveText(
+      "タグを整理",
+    );
+    const organizeBox = await page
+      .getByTestId("inspector-tag-organize")
+      .boundingBox();
+    expect(organizeBox?.height ?? 0).toBeGreaterThanOrEqual(32);
+    await page.getByTestId("inspector-tag-organize").click();
+    await expect(page.locator(".inspector__tag-organize-choice")).toHaveCount(2);
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator(".inspector__tag-organize-choice").first().click();
+
+    const deleteBox = await page.getByTestId("card-delete").boundingBox();
+    expect(deleteBox?.height ?? 0).toBeGreaterThanOrEqual(32);
 
     await page.getByTestId("card-delete").click();
     await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
@@ -172,6 +186,22 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
       )
       .toBe(true);
 
+    await page.evaluate(() => {
+      (document.activeElement as HTMLElement | null)?.blur();
+    });
+    await page.keyboard.press("Delete");
+    await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () =>
+            window.__argboardTest.getState().cards.some((card) => card.id === "heavy"),
+        ),
+      )
+      .toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("card-delete")).toBeVisible();
+
     await page.evaluate(() => window.__argboardTest.selectSingleCard("empty"));
     await expect(page.getByTestId("inspector-body")).toHaveAttribute(
       "placeholder",
@@ -181,6 +211,66 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
       .getByTestId("inspector-body")
       .evaluate((el) => el.getBoundingClientRect().height);
     expect(emptyBodyHeight).toBeLessThan(64);
+    await expect(page.getByTestId("inspector-story-when")).toHaveAttribute(
+      "placeholder",
+      "＋ 作中時間を書く",
+    );
+    await expect(page.getByTestId("inspector-story-until")).toHaveCount(0);
+    await expect(page.getByTestId("inspector-url")).toHaveAttribute(
+      "placeholder",
+      "＋ URLを書く",
+    );
+    await expect(page.getByTestId("inspector-image")).toHaveText(
+      "＋ スクショを付ける",
+    );
+    const emptyStoryHeight = await page
+      .getByTestId("inspector-story-when")
+      .evaluate((el) => el.getBoundingClientRect().height);
+    const emptyUrlHeight = await page
+      .getByTestId("inspector-url")
+      .evaluate((el) => el.getBoundingClientRect().height);
+    const emptyImageHeight = await page
+      .getByTestId("inspector-image")
+      .evaluate((el) => el.getBoundingClientRect().height);
+    expect(emptyStoryHeight).toBeLessThan(64);
+    expect(emptyUrlHeight).toBeLessThan(64);
+    expect(emptyImageHeight).toBeGreaterThanOrEqual(32);
+    expect(emptyImageHeight).toBeLessThan(64);
+
+    await page.getByTestId("inspector-image").click();
+    await expect(page.getByTestId("inspector-image-pick")).toBeVisible();
+    const pickBox = await page.getByTestId("inspector-image-pick").boundingBox();
+    expect(pickBox?.height ?? 0).toBeGreaterThanOrEqual(32);
+    const chooserPromise = page.waitForEvent("filechooser");
+    await page.getByTestId("inspector-image-pick").click();
+    const chooser = await chooserPromise;
+    await chooser.setFiles({
+      name: "shot.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    });
+    await expect(page.getByTestId("inspector-image-reference")).toBeVisible();
+    const referenceBox = await page
+      .getByTestId("inspector-image-reference")
+      .boundingBox();
+    expect(referenceBox?.height ?? 0).toBeGreaterThanOrEqual(32);
+
+    await page.evaluate(() => window.__argboardTest.selectSingleCard("heavy"));
+    await page.getByTestId("inspector-body").fill(
+      "毎晩23:17ちょうどに、短波の周波数 6.998MHz で女性の声が数字列を読み上げる。同じ文が続いても幅が変わると折り返しが増える。",
+    );
+    await page.setViewportSize({ width: 900, height: 900 });
+    await expect
+      .poll(async () =>
+        page.getByTestId("inspector-body").evaluate((el) => {
+          const area = el as HTMLTextAreaElement;
+          return area.scrollHeight - area.clientHeight;
+        }),
+      )
+      .toBeLessThanOrEqual(1);
 
     await page.evaluate(() => window.__argboardTest.selectSingleCard("heavy"));
     await page.evaluate(() => {
@@ -199,6 +289,63 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
   }
 });
 
+test("inspector stays usable on a phone-sized screen", async ({ page }) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+
+  try {
+    await waitForServer(origin);
+    await page.setViewportSize({ width: 412, height: 839 });
+    await page.goto(`${origin}/?test=1`);
+    await page.waitForFunction(() => window.__argboardTest?.getState()?.id);
+    await page.evaluate(async (seed) => {
+      const api = window.__argboardTest;
+      await api.importProjectFromText(JSON.stringify(seed));
+      await api.setAppMode("contemplate");
+      await api.setPanelPhase("closed");
+    }, SEED);
+    await page
+      .locator(
+        '[data-testid="board-node"][data-card-id="heavy"] .board-node__paper',
+      )
+      .click();
+
+    await expect(page.getByTestId("phone-inspector")).toBeVisible();
+    await expect(page.getByTestId("inspector-title")).toBeVisible();
+    await expect(page.getByTestId("inspector-tag-organize")).toBeVisible();
+    await page.getByTestId("inspector-tag-input").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("inspector-tag-input")).toBeVisible();
+    await page.getByTestId("inspector-image").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("inspector-image")).toBeVisible();
+    await page.getByTestId("card-links").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("card-links")).toBeVisible();
+    await page.getByTestId("inspector-dig-start").scrollIntoViewIfNeeded();
+    await expect(page.getByTestId("inspector-dig-start")).toBeVisible();
+    await page.getByTestId("card-delete").scrollIntoViewIfNeeded();
+    await page.getByTestId("card-delete").click();
+    await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+    await page.getByTestId("card-delete-no").click();
+    await expect
+      .poll(async () =>
+        page.evaluate(
+          () =>
+            window.__argboardTest.getState().cards.some((card) => card.id === "heavy"),
+        ),
+      )
+      .toBe(true);
+
+    await page.evaluate(() => window.__argboardTest.selectSingleCard("thought"));
+    await expect(page.getByTestId("inspector-outcome-open")).toBeVisible();
+    await page.getByTestId("inspector-card-size-l").click();
+  } finally {
+    server.kill("SIGTERM");
+  }
+});
+
 declare global {
   interface Window {
     __argboardTest: {
@@ -209,6 +356,7 @@ declare global {
       importProjectFromText: (text: string) => Promise<unknown>;
       setAppMode: (mode: "contemplate") => Promise<void>;
       selectSingleCard: (id: string) => void;
+      setPanelPhase: (phase: "closed" | "rail") => Promise<void>;
     };
   }
 }
