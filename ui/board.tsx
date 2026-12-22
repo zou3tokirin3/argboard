@@ -1,9 +1,11 @@
 import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
+import { boardContentBounds, fitViewportToRect } from "./board-fit.ts";
 import {
   type Corner,
   editingFrameId,
+  FRAME_BAND,
   FrameDeleteBar,
   FrameHandles,
   FrameLabels,
@@ -22,6 +24,7 @@ import {
 import { useLinkLabelDraft } from "./link-label-draft.ts";
 import { isLocalMediaRef } from "./media.ts";
 import { MediaThumb } from "./media-thumb.tsx";
+import { isNarrowScreen, useNarrowScreen } from "./narrow-screen.ts";
 import {
   ADHESIVE_HEIGHT,
   dimsForCardId,
@@ -50,11 +53,15 @@ import {
   focusHops,
   focusOrigin,
   isReplaying,
+  laneView,
   moveCardsOnBoardLocal,
   moveFrameLocal,
   openStoryChrono,
+  panelPhase,
+  phoneInspectorVisible,
   placeCardOnBoard,
   project,
+  projectMenuVisible,
   replayIndex,
   replayStepList,
   revealCardId,
@@ -84,9 +91,13 @@ const MAX_ZOOM = 2.5;
 const DEFAULT_DIMS = NODE_DIMS.m;
 /** 「枠で囲む」の余白と、つまみで縮められる下限。 */
 const FRAME_PADDING = 24;
+/** 最小倍率 0.4 でも題名の帯（30px）の下にカードが来る余白。 */
+const FRAME_TOP_PADDING = 76;
 const FRAME_MIN = { w: 120, h: 80 };
 /** これより小さい動きは、押しただけとみなす（画面の px）。 */
 const DRAG_SLOP = 3;
+/** 指のタップは少しずれるので、枠の拡大判定は広めにする。 */
+const FRAME_VIEW_SLOP = 12;
 
 function sourceHost(url: string): string {
   try {
@@ -121,6 +132,7 @@ type Drag =
       corner: Corner;
       origin: { x: number; y: number; w: number; h: number };
     })
+  | (Press & { type: "frame-view"; frameId: string; origin: Viewport })
   | { type: "pan"; startX: number; startY: number; origin: Viewport }
   | {
       type: "node";
@@ -292,6 +304,169 @@ function shiftClearOfFrameLabels(
   return { x: 0, y: dy };
 }
 
+function movedRectXY(
+  base: { left: number; right: number; top: number; bottom: number },
+  shift: Shift,
+) {
+  return {
+    left: base.left + shift.x,
+    right: base.right + shift.x,
+    top: base.top + shift.y,
+    bottom: base.bottom + shift.y,
+  };
+}
+
+function coversCardCenter(
+  bar: { left: number; right: number; top: number; bottom: number },
+  card: DOMRect,
+) {
+  const cx = (card.left + card.right) / 2;
+  const cy = (card.top + card.bottom) / 2;
+  return cx >= bar.left && cx <= bar.right && cy >= bar.top && cy <= bar.bottom;
+}
+
+function clampShiftToCanvas(
+  base: { left: number; right: number; top: number; bottom: number },
+  canvasRect: DOMRect,
+  shift: Shift,
+  pad: number,
+): Shift {
+  let x = shift.x;
+  let y = shift.y;
+  const box = () => movedRectXY(base, { x, y });
+  let next = box();
+  if (next.top < canvasRect.top + pad) y += canvasRect.top + pad - next.top;
+  next = box();
+  if (next.bottom > canvasRect.bottom - pad) {
+    y += canvasRect.bottom - pad - next.bottom;
+  }
+  next = box();
+  if (next.left < canvasRect.left + pad) x += canvasRect.left + pad - next.left;
+  next = box();
+  if (next.right > canvasRect.right - pad) {
+    x += canvasRect.right - pad - next.right;
+  }
+  return { x, y };
+}
+
+/** 選択バーを盤面の内側に置き、選んだカードの中心を覆わない。 */
+function placeFocusBar(
+  canvas: HTMLElement,
+  el: HTMLElement,
+  current: Shift,
+): Shift {
+  const canvasRect = canvas.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  const base = {
+    left: rect.left - current.x,
+    right: rect.right - current.x,
+    top: rect.top - current.y,
+    bottom: rect.bottom - current.y,
+  };
+  const pad = 4;
+  const selected = [
+    ...canvas.querySelectorAll<HTMLElement>(
+      '[data-testid="board-node"].is-selected',
+    ),
+  ].map((node) => node.getBoundingClientRect());
+  const labels = [
+    ...canvas.querySelectorAll(
+      ".frame-label, .frame-color-pick, .board__frame-delete",
+    ),
+  ].map((node) => node.getBoundingClientRect());
+  const fits = (shift: Shift, avoidLabels: boolean) => {
+    const bar = movedRectXY(base, shift);
+    if (bar.top < canvasRect.top + pad - 0.5) return false;
+    if (bar.bottom > canvasRect.bottom - pad + 0.5) return false;
+    if (bar.left < canvasRect.left + pad - 0.5) return false;
+    if (bar.right > canvasRect.right - pad + 0.5) return false;
+    if (selected.some((card) => overlapsRect(bar, card))) return false;
+    if (avoidLabels && labels.some((label) => overlapsRect(bar, label))) {
+      return false;
+    }
+    return true;
+  };
+  const candidates: Shift[] = [{ x: 0, y: 0 }];
+  for (const label of labels) {
+    candidates.push({ x: 0, y: label.top - LABEL_CLEAR - base.bottom });
+    candidates.push({ x: 0, y: label.bottom + LABEL_CLEAR - base.top });
+  }
+  if (selected.length > 0) {
+    const highest = Math.min(...selected.map((card) => card.top));
+    const lowest = Math.max(...selected.map((card) => card.bottom));
+    const leftmost = Math.min(...selected.map((card) => card.left));
+    const rightmost = Math.max(...selected.map((card) => card.right));
+    candidates.push({ x: 0, y: lowest + pad - base.top });
+    candidates.push({ x: 0, y: highest - pad - base.bottom });
+    candidates.push({ x: rightmost + pad - base.left, y: 0 });
+    candidates.push({ x: leftmost - pad - base.right, y: 0 });
+    candidates.push({
+      x: rightmost + pad - base.left,
+      y: highest - base.top,
+    });
+    candidates.push({
+      x: leftmost - pad - base.right,
+      y: highest - base.top,
+    });
+    candidates.push({
+      x: rightmost + pad - base.left,
+      y: lowest + pad - base.top,
+    });
+    candidates.push({
+      x: leftmost - pad - base.right,
+      y: lowest + pad - base.top,
+    });
+  }
+  const ranked = candidates
+    .map((shift) => clampShiftToCanvas(base, canvasRect, shift, pad))
+    .filter(
+      (shift, index, list) =>
+        list.findIndex((item) => item.x === shift.x && item.y === shift.y) ===
+        index,
+    )
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y) || a.y - b.y);
+  const clear = ranked.find((shift) => fits(shift, true));
+  if (clear) return clear;
+  const inside = ranked.find((shift) => fits(shift, false));
+  if (inside) return inside;
+  const loose = ranked.find((shift) => {
+    const bar = movedRectXY(base, shift);
+    if (bar.top < canvasRect.top + pad - 0.5) return false;
+    if (bar.bottom > canvasRect.bottom - pad + 0.5) return false;
+    if (bar.left < canvasRect.left + pad - 0.5) return false;
+    if (bar.right > canvasRect.right - pad + 0.5) return false;
+    return !selected.some((card) => coversCardCenter(bar, card));
+  });
+  if (loose) return loose;
+  return clampShiftToCanvas(base, canvasRect, { x: 0, y: 0 }, pad);
+}
+
+function usePlaceFocusBar(
+  canvasRef: { current: HTMLDivElement | null },
+  active: boolean,
+  stamp: string,
+): Shift {
+  const [shift, setShift] = useState<Shift>(NO_SHIFT);
+  useLayoutEffect(() => {
+    if (!active) {
+      setShift((current) =>
+        current.x === 0 && current.y === 0 ? current : NO_SHIFT,
+      );
+      return;
+    }
+    const canvas = canvasRef.current;
+    const el = canvas?.querySelector<HTMLElement>(
+      '[data-testid="board-focus"]',
+    );
+    if (!canvas || !el) return;
+    const next = placeFocusBar(canvas, el, shift);
+    setShift((current) =>
+      current.x === next.x && current.y === next.y ? current : next,
+    );
+  }, [active, stamp, shift, canvasRef]);
+  return shift;
+}
+
 function useShiftClearOfLabels(
   canvasRef: { current: HTMLDivElement | null },
   selector: string,
@@ -415,7 +590,7 @@ function frameCards(cardIds: readonly string[]): void {
     .map((id) => cardBox(id, board.positions, cards));
   if (boxes.length < 2) return;
   const x = Math.min(...boxes.map((box) => box.x)) - FRAME_PADDING;
-  const y = Math.min(...boxes.map((box) => box.y)) - FRAME_PADDING;
+  const y = Math.min(...boxes.map((box) => box.y)) - FRAME_TOP_PADDING;
   const right = Math.max(...boxes.map((box) => box.x + box.w)) + FRAME_PADDING;
   const bottom = Math.max(...boxes.map((box) => box.y + box.h)) + FRAME_PADDING;
   const frame = createFrame(x, y, right - x, bottom - y, "");
@@ -1003,6 +1178,7 @@ function FocusFloat(props: {
   barAnchorId: string;
   /** 2枚以上選んでいるときだけ渡す。 */
   onFrame?: () => void;
+  tapPending?: boolean;
 }) {
   const {
     style,
@@ -1012,16 +1188,16 @@ function FocusFloat(props: {
     hops,
     barAnchorId,
     onFrame,
+    tapPending,
   } = props;
-  const shift = useShiftClearOfLabels(
+  const shift = usePlaceFocusBar(
     canvasRef,
-    '[data-testid="board-focus"]',
     true,
     `${stamp}:${style.left}:${style.top}:${cardFocusActive}:${onFrame ? "frame" : "plain"}`,
   );
   return (
     <div
-      class="board__focus-float"
+      class={`board__focus-float${tapPending ? " is-tap-pending" : ""}`}
       data-testid="board-focus"
       title={
         cardFocusActive ? t("board.focus.active.tip") : t("board.focus.tip")
@@ -1173,7 +1349,12 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
   function onCanvasPointerDown(event: PointerEvent) {
     if (event.button !== 0) return;
     const target = event.target as Element;
-    if (target.closest(".board-node") || target.closest(".link")) return;
+    if (
+      target.closest(".board-node") ||
+      target.closest(".link") ||
+      target.closest(".board__show-all")
+    )
+      return;
     event.preventDefault();
     clearTextSelection();
     selectedLinkId.value = null;
@@ -1263,12 +1444,63 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     };
   }
 
+  function startFrameView(event: PointerEvent, frameId: string) {
+    const press = pressFrame(event, frameId);
+    const vp = defaultViewport(primaryBoard(viewProject.value)?.viewport);
+    dragRef.current = {
+      type: "frame-view",
+      frameId,
+      origin: { ...vp },
+      ...press,
+    };
+  }
+
+  function cardUnderPointer(event: PointerEvent) {
+    const stack = document.elementsFromPoint(event.clientX, event.clientY);
+    for (const el of stack) {
+      const node = el.closest("[data-testid='board-node']");
+      if (!node) continue;
+      const cardId = (node as HTMLElement).dataset.cardId;
+      if (!cardId) continue;
+      return {
+        cardId,
+        adhesive: !!el.closest(".board-node__adhesive"),
+      };
+    }
+    return null;
+  }
+
+  /** 枠の上端より下から始まるカードだけ、題名の下でもカード操作を優先する。 */
+  function cardStartsInsideFrame(cardId: string, frameId: string) {
+    const current = viewProject.value;
+    const board = primaryBoard(current);
+    const frame = board?.frames?.find((item) => item.id === frameId);
+    const position = board?.positions[cardId];
+    if (!frame || !position) return false;
+    return position.y >= frame.y - 0.5;
+  }
+
   function onFrameLabelPointerDown(event: PointerEvent, frameId: string) {
     const current = project.value;
     if (event.button !== 0 || isReplaying.value || !current) return;
+    const card = cardUnderPointer(event);
+    if (card && cardStartsInsideFrame(card.cardId, frameId)) {
+      if (card.adhesive) onAdhesivePointerDown(event, card.cardId);
+      else onPaperPointerDown(event, card.cardId);
+      return;
+    }
+    if (isNarrowScreen()) {
+      startFrameView(event, frameId);
+      return;
+    }
     const press = pressFrame(event, frameId);
     const move = captureFrameMove(current, frameId);
     if (move) dragRef.current = { type: "frame-move", move, ...press };
+  }
+
+  function onFrameFacePointerDown(event: PointerEvent, frameId: string) {
+    if (event.button !== 0 || isReplaying.value || !isNarrowScreen()) return;
+    startFrameView(event, frameId);
   }
 
   function onFrameHandlePointerDown(
@@ -1325,6 +1557,21 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
       setBoardViewportLocal({
         x: drag.origin.x + (event.clientX - drag.startX),
         y: drag.origin.y + (event.clientY - drag.startY),
+        zoom: drag.origin.zoom,
+      });
+      return;
+    }
+    if (drag.type === "frame-view") {
+      const sx = event.clientX - drag.clientX;
+      const sy = event.clientY - drag.clientY;
+      if (!drag.started) {
+        if (Math.hypot(sx, sy) < FRAME_VIEW_SLOP) return;
+        drag.started = true;
+        canvasRef.current?.setPointerCapture(event.pointerId);
+      }
+      setBoardViewportLocal({
+        x: drag.origin.x + sx,
+        y: drag.origin.y + sy,
         zoom: drag.origin.zoom,
       });
       return;
@@ -1398,6 +1645,18 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     });
   }
 
+  function onPointerCancel(event: PointerEvent) {
+    const drag = dragRef.current;
+    if (drag?.type === "frame-view" && !drag.started) {
+      dragRef.current = null;
+      dragging.value = false;
+      setRubber(null);
+      setMarquee(null);
+      return;
+    }
+    void onPointerUp(event);
+  }
+
   async function onPointerUp(event: PointerEvent) {
     const drag = dragRef.current;
     dragRef.current = null;
@@ -1411,6 +1670,23 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     }
     if (drag.type === "frame-move") {
       if (drag.started) await commitFrameMove(drag.move);
+      return;
+    }
+    if (drag.type === "frame-view") {
+      if (drag.started) {
+        await flushSave();
+        return;
+      }
+      const canvas = canvasRef.current;
+      const frame = primaryBoard(viewProject.value)?.frames?.find(
+        (item) => item.id === drag.frameId,
+      );
+      if (!canvas || !frame) return;
+      const box = canvas.getBoundingClientRect();
+      setBoardViewportLocal(
+        fitViewportToRect(frame, { width: box.width, height: box.height }),
+      );
+      await flushSave();
       return;
     }
     if (drag.type === "frame-resize") {
@@ -1505,9 +1781,11 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
     onAdhesivePointerDown,
     onThreadPointerDown,
     onFrameLabelPointerDown,
+    onFrameFacePointerDown,
     onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
+    onPointerCancel,
     onWheel,
     onDragOver,
     onDrop,
@@ -1515,6 +1793,7 @@ function useBoardDrag(canvasRef: { current: HTMLDivElement | null }) {
 }
 
 export function BoardView() {
+  const narrow = useNarrowScreen();
   const live = project.value;
   const current = viewProject.value;
   const replaying = isReplaying.value;
@@ -1526,6 +1805,7 @@ export function BoardView() {
   const cardFocusActive = origin?.kind === "card";
   const board = primaryBoard(current);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const [barTapPending, setBarTapPending] = useState(false);
   const {
     rubber,
     marquee,
@@ -1534,9 +1814,11 @@ export function BoardView() {
     onAdhesivePointerDown,
     onThreadPointerDown,
     onFrameLabelPointerDown,
+    onFrameFacePointerDown,
     onFrameHandlePointerDown,
     onPointerMove,
     onPointerUp,
+    onPointerCancel,
     onWheel,
     onDragOver,
     onDrop,
@@ -1577,11 +1859,88 @@ export function BoardView() {
   }, [revealId]);
 
   useEffect(() => {
+    if (!narrow) {
+      setBarTapPending(false);
+      return;
+    }
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Element | null;
+      if (target?.closest(".board-node") || target?.closest(".link")) {
+        setBarTapPending(true);
+      }
+    };
+    const onUp = () => {
+      window.setTimeout(() => setBarTapPending(false), 0);
+    };
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+    };
+  }, [narrow]);
+
+  useEffect(() => {
     return () => {
       panCancelRef.current?.();
       panCancelRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!narrow || selectedCardIds.value.length === 0) return;
+    if (panelPhase.value !== "closed") return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const fit = () => {
+      const canvasBox = canvas.getBoundingClientRect();
+      let top = Number.POSITIVE_INFINITY;
+      let bottom = Number.NEGATIVE_INFINITY;
+      let lastBox: DOMRect | null = null;
+      const ids = selectedCardIds.value;
+      for (const id of ids) {
+        const node = canvas.querySelector(
+          `[data-testid="board-node"][data-card-id="${id}"]`,
+        );
+        if (!node) continue;
+        const box = node.getBoundingClientRect();
+        top = Math.min(top, box.top);
+        bottom = Math.max(bottom, box.bottom);
+        lastBox = box;
+      }
+      if (!Number.isFinite(top) || !lastBox) return;
+      let dy = 0;
+      if (bottom > canvasBox.bottom - 8) dy = canvasBox.bottom - 8 - bottom;
+      if (top + dy < canvasBox.top + 4) dy = canvasBox.top + 4 - top;
+      let dx = 0;
+      if (lastBox.width <= canvasBox.width - 8) {
+        if (lastBox.right > canvasBox.right - 8) {
+          dx = canvasBox.right - 8 - lastBox.right;
+        }
+        if (lastBox.left + dx < canvasBox.left + 4) {
+          dx = canvasBox.left + 4 - lastBox.left;
+        }
+      } else {
+        dx =
+          (canvasBox.left + canvasBox.right) / 2 -
+          (lastBox.left + lastBox.right) / 2;
+      }
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+      const vp = defaultViewport(primaryBoard(viewProject.value)?.viewport);
+      setBoardViewportLocal({ ...vp, x: vp.x + dx, y: vp.y + dy });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [
+    narrow,
+    selectedCardIds.value.join(","),
+    panelPhase.value,
+    phoneInspectorVisible.value,
+  ]);
 
   if (!live || !current || !board) return null;
 
@@ -1590,9 +1949,12 @@ export function BoardView() {
   const cardMap = new Map(current.cards.map((card) => [card.id, card]));
   // 枠の履歴は残さないので、再生中は出さない。
   const frames = replaying ? [] : (board.frames ?? []);
-  const editingFrame = frames.find(
-    (frame) => frame.id === editingFrameId.value,
-  );
+  const logOpen = panelPhase.value !== "closed";
+  const hidePhoneChrome = narrow && (logOpen || projectMenuVisible.value);
+  const hideFocusBar = hidePhoneChrome || (narrow && laneView.value.open);
+  const editingFrame = narrow
+    ? undefined
+    : frames.find((frame) => frame.id === editingFrameId.value);
   const tagCounts = new Map(
     collectTagUsage(current.cards).map((entry) => [entry.name, entry.count]),
   );
@@ -1682,16 +2044,17 @@ export function BoardView() {
           ) {
             editingFrameId.value = null;
           }
+          if (target.closest(".board__show-all")) return;
         }}
         onPointerDown={onCanvasPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onWheel={onWheel}
         onDragOver={onDragOver}
         onDrop={onDrop}
       >
-        {focusBarStyle && barAnchorId ? (
+        {focusBarStyle && barAnchorId && !hideFocusBar ? (
           <FocusFloat
             style={focusBarStyle}
             canvasRef={canvasRef}
@@ -1705,10 +2068,11 @@ export function BoardView() {
             hops={hops}
             barAnchorId={barAnchorId}
             onFrame={
-              !replaying && framable.length >= 2
+              !narrow && !replaying && framable.length >= 2
                 ? () => frameCards(framable)
                 : undefined
             }
+            tapPending={narrow && barTapPending}
           />
         ) : null}
         {editingFrame ? (
@@ -1717,23 +2081,25 @@ export function BoardView() {
             frame={editingFrame}
             style={{
               left: `${viewport.x + editingFrame.x * viewport.zoom}px`,
-              top: `${viewport.y + editingFrame.y * viewport.zoom}px`,
+              top: `${Math.max(0, viewport.y + editingFrame.y * viewport.zoom - FRAME_BAND)}px`,
             }}
           />
         ) : null}
         <FrameDeleteBar frames={frames} />
-        <LinkLabelFloat
-          links={visibleLinks}
-          geometries={geometries}
-          viewport={viewport}
-          canvasRef={canvasRef}
-          stamp={`${viewport.x}:${viewport.y}:${viewport.zoom}:${frames
-            .map(
-              (frame) =>
-                `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}`,
-            )
-            .join(",")}`}
-        />
+        {hidePhoneChrome ? null : (
+          <LinkLabelFloat
+            links={visibleLinks}
+            geometries={geometries}
+            viewport={viewport}
+            canvasRef={canvasRef}
+            stamp={`${viewport.x}:${viewport.y}:${viewport.zoom}:${frames
+              .map(
+                (frame) =>
+                  `${frame.id}:${frame.title}:${frame.x}:${frame.y}:${frame.w}`,
+              )
+              .join(",")}`}
+          />
+        )}
         {boardFilterSync.value ? (
           <div
             class="board__filter-badge"
@@ -1776,7 +2142,10 @@ export function BoardView() {
           <g
             transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
           >
-            <FrameLayer frames={frames} />
+            <FrameLayer
+              frames={frames}
+              onFacePointerDown={narrow ? onFrameFacePointerDown : undefined}
+            />
             <g class="links links--visual">
               {visibleLinks.map((link) => (
                 <LinkVisual
@@ -1855,27 +2224,55 @@ export function BoardView() {
             />
           </g>
         </svg>
-        <svg
-          class="board__frame-labels"
-          style="position:absolute;inset:0;pointer-events:none"
-        >
-          <g
-            transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
+        {hidePhoneChrome ? null : (
+          <svg
+            class="board__frame-labels"
+            style="position:absolute;inset:0;pointer-events:none"
           >
-            <FrameLabels
-              frames={frames}
-              zoom={viewport.zoom}
-              viewport={viewport}
-              canvasRef={canvasRef}
-              onLabelPointerDown={onFrameLabelPointerDown}
-            />
-            <FrameHandles
-              frames={frames}
-              zoom={viewport.zoom}
-              onPointerDown={onFrameHandlePointerDown}
-            />
-          </g>
-        </svg>
+            <g
+              transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
+            >
+              <FrameLabels
+                frames={frames}
+                zoom={viewport.zoom}
+                viewport={viewport}
+                canvasRef={canvasRef}
+                onLabelPointerDown={onFrameLabelPointerDown}
+              />
+              {narrow ? null : (
+                <FrameHandles
+                  frames={frames}
+                  zoom={viewport.zoom}
+                  onPointerDown={onFrameHandlePointerDown}
+                />
+              )}
+            </g>
+          </svg>
+        )}
+        {narrow && !hidePhoneChrome ? (
+          <button
+            type="button"
+            class="board__show-all"
+            data-testid="board-show-all"
+            onClick={() => {
+              const canvas = canvasRef.current;
+              if (!canvas || !board) return;
+              const bounds = boardContentBounds(board, current.cards);
+              const box = canvas.getBoundingClientRect();
+              setBoardViewportLocal(
+                bounds
+                  ? fitViewportToRect(bounds, {
+                      width: box.width,
+                      height: box.height,
+                    })
+                  : { x: 0, y: 0, zoom: 1 },
+              );
+              void flushSave();
+            }}
+          >
+            {t("board.frame.showAll")}
+          </button>
+        ) : null}
         <div class="board__legend">
           <span>
             <i class="thread"></i> {t("inspector.link.kind.connects")}

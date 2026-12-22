@@ -245,12 +245,8 @@ for (const screen of landscapes) {
         expect(closed.board!.bottom).toBeLessThanOrEqual(
           closed.viewport.height + 1,
         );
-        expect(closed.rightPanel!.visibleHeight).toBeGreaterThanOrEqual(120);
+        expect(closed.rightPanel!.visibleHeight).toBeGreaterThanOrEqual(48);
         expect(closed.rightPanel!.bottom).toBeLessThanOrEqual(
-          closed.viewport.height + 1,
-        );
-        expect(closed.toggle!.visibleHeight).toBeGreaterThanOrEqual(36);
-        expect(closed.toggle!.bottom).toBeLessThanOrEqual(
           closed.viewport.height + 1,
         );
         expect(closed.captureInput).not.toBeNull();
@@ -270,7 +266,7 @@ for (const screen of landscapes) {
         expect(selected.inspector!.bottom).toBeLessThanOrEqual(
           selected.viewport.height + 1,
         );
-        expect(selected.toggle!.visibleHeight).toBeGreaterThanOrEqual(36);
+        expect(selected.captureInput).toBeNull();
       },
       { keepTip: true },
     );

@@ -38,11 +38,12 @@ export function placeFrameColorPick(opts: {
   const maxY = canvas.height - pick.height - PICK_PAD;
   const clampX = (x: number) => clamp(x, PICK_PAD, maxX);
   const clampY = (y: number) => clamp(y, PICK_PAD, maxY);
+  // 題名の札は枠の上の縁の外にある。下に置くと左上のつまみに重なるので、右を先に試す。
   const candidates = [
-    { x: label.x, y: label.y - PICK_GAP - pick.height },
     { x: label.x + label.width + PICK_GAP, y: label.y },
-    { x: label.x - PICK_GAP - pick.width, y: label.y },
     { x: label.x, y: label.y + label.height + PICK_GAP },
+    { x: label.x, y: label.y - PICK_GAP - pick.height },
+    { x: label.x - PICK_GAP - pick.width, y: label.y },
   ];
   for (const raw of candidates) {
     const placed = {

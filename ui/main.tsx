@@ -9,6 +9,7 @@ import { imageBlobFromClipboard } from "./clipboard-image.ts";
 import { getPersistenceRequestCount } from "./db.ts";
 import { Inspector } from "./inspector.tsx";
 import { LaneWorkspace } from "./lane-view.tsx";
+import { isNarrowScreen, useNarrowScreen } from "./narrow-screen.ts";
 import { appTitle } from "./release.ts";
 import { shouldShowShareButton } from "./sharing-host.ts";
 import {
@@ -37,9 +38,11 @@ import {
   panelPhase,
   pasteExploreImage,
   patchExploreImageDraft,
+  phoneInspectorVisible,
   pickAndImportProject,
   placeCardOnBoard,
   project,
+  projectMenuVisible,
   projectName,
   projectSummaries,
   refreshProjectSummaries,
@@ -56,6 +59,7 @@ import {
   selectedLinkId,
   selectSingleCard,
   setAppMode,
+  setBoardViewportLocal,
   setPanelPhase,
   shareLink,
   shareProject,
@@ -175,6 +179,11 @@ declare global {
       selectCardFromStream: (cardId: string) => void;
       selectCardFromBoard: (cardId: string) => void;
       selectSingleCard: (cardId: string) => void;
+      setBoardViewportLocal: (viewport: {
+        x: number;
+        y: number;
+        zoom: number;
+      }) => void;
     };
   }
 }
@@ -286,6 +295,13 @@ function TopBar() {
   const [projectRename, setProjectRename] = useState("");
   const renameSource = projectName.value;
   const renameProjectId = activeProjectId.value;
+
+  useEffect(() => {
+    projectMenuVisible.value = projectMenuOpen;
+    return () => {
+      projectMenuVisible.value = false;
+    };
+  }, [projectMenuOpen]);
 
   useEffect(() => {
     setProjectRename((prev) => (prev === renameSource ? prev : renameSource));
@@ -477,7 +493,8 @@ function Workspace() {
 
   useEffect(() => {
     function onPaste(event: ClipboardEvent) {
-      const captureBVisible = UI_VARIANT === "b" && !selectedCardId.value;
+      const captureBVisible =
+        UI_VARIANT === "b" && (!selectedCardId.value || isNarrowScreen());
       if (
         !captureFloatOpen.value &&
         panelPhase.value !== "wide" &&
@@ -500,7 +517,7 @@ function Workspace() {
       const captureActive =
         captureFloatOpen.value ||
         panelPhase.value === "wide" ||
-        (UI_VARIANT === "b" && !selectedCardId.value);
+        (UI_VARIANT === "b" && (!selectedCardId.value || isNarrowScreen()));
       if (captureActive && exploreImageDraft.value) {
         event.preventDefault();
         clearExploreImageDraft();
@@ -515,7 +532,7 @@ function Workspace() {
       const captureActive =
         captureFloatOpen.value ||
         panelPhase.value === "wide" ||
-        (UI_VARIANT === "b" && !selectedCardId.value);
+        (UI_VARIANT === "b" && (!selectedCardId.value || isNarrowScreen()));
       if (captureActive && exploreImageDraft.value) {
         if (target?.closest(".capture-image-staging")) return;
         if (target?.closest('[data-testid="capture-image-slot"]')) return;
@@ -641,26 +658,96 @@ function CaptureChrome() {
   );
 }
 
+/** タッチの pointerdown 中は true。電話用インスペクタを指の下に出さないために使う。 */
+let pointerIsDown = false;
+if (typeof window !== "undefined") {
+  window.addEventListener(
+    "pointerdown",
+    () => {
+      pointerIsDown = true;
+    },
+    true,
+  );
+  const releasePointer = () => {
+    pointerIsDown = false;
+  };
+  window.addEventListener("pointerup", releasePointer, true);
+  window.addEventListener("pointercancel", releasePointer, true);
+}
+
 // ── パターンB: 右エリア出し分け ──────────────────────────
 function RightPanelB() {
-  const isOpen = captureRightOpen.value;
+  const narrow = useNarrowScreen();
+  const isOpen = narrow || captureRightOpen.value;
   const hasSelection = !!(selectedCardId.value || selectedLinkId.value);
+  const logOpen = panelPhase.value !== "closed";
+  const [phoneInspectorReady, setPhoneInspectorReady] = useState(false);
+  const staging = !!exploreImageDraft.value;
+  const menuOpen = projectMenuVisible.value;
+  const phoneInspectorShown =
+    narrow &&
+    hasSelection &&
+    phoneInspectorReady &&
+    !logOpen &&
+    !menuOpen &&
+    !staging;
+
+  useEffect(() => {
+    phoneInspectorVisible.value = phoneInspectorShown;
+    return () => {
+      phoneInspectorVisible.value = false;
+    };
+  }, [phoneInspectorShown]);
+
+  useEffect(() => {
+    if (!narrow || !hasSelection || logOpen) {
+      setPhoneInspectorReady(false);
+      return;
+    }
+    let cancelled = false;
+    const show = () => {
+      if (!cancelled) setPhoneInspectorReady(true);
+    };
+    if (!pointerIsDown) {
+      show();
+      return () => {
+        cancelled = true;
+      };
+    }
+    const onRelease = () => {
+      // click は pointerup の直後に来るので、そのタップが終わるまで待つ。
+      window.setTimeout(show, 0);
+    };
+    window.addEventListener("pointerup", onRelease, true);
+    window.addEventListener("pointercancel", onRelease, true);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("pointerup", onRelease, true);
+      window.removeEventListener("pointercancel", onRelease, true);
+    };
+  }, [narrow, hasSelection, logOpen]);
 
   return (
-    <div class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}`}>
-      <button
-        type="button"
-        class="right-panel-b__toggle"
-        aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
-        onClick={() => {
-          captureRightOpen.value = !captureRightOpen.value;
-        }}
-      >
-        {isOpen ? "»" : "«"}
-      </button>
-      {isOpen && (
+    <div
+      class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}${
+        phoneInspectorShown ? " is-phone-inspector" : ""
+      }${narrow && staging ? " is-phone-staging" : ""}`}
+    >
+      {narrow ? null : (
+        <button
+          type="button"
+          class="right-panel-b__toggle"
+          aria-label={isOpen ? t("main.right.close") : t("main.right.open")}
+          onClick={() => {
+            captureRightOpen.value = !captureRightOpen.value;
+          }}
+        >
+          {isOpen ? "»" : "«"}
+        </button>
+      )}
+      {isOpen && (!narrow || !phoneInspectorShown) ? (
         <div class="right-panel-b__content">
-          {hasSelection ? (
+          {hasSelection && !narrow ? (
             <>
               <button
                 type="button"
@@ -680,7 +767,22 @@ function RightPanelB() {
             </div>
           )}
         </div>
-      )}
+      ) : null}
+      {phoneInspectorShown ? (
+        <div class="phone-inspector" data-testid="phone-inspector">
+          <button
+            type="button"
+            class="right-panel-b__new-btn"
+            onClick={() => {
+              selectedLinkId.value = null;
+              clearCardSelection();
+            }}
+          >
+            {t("main.capture.new")}
+          </button>
+          <Inspector />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -957,7 +1059,7 @@ function App() {
       const frameId = selectedFrameId.value;
       if (frameId) {
         event.preventDefault();
-        void deleteFrame(frameId);
+        if (!isNarrowScreen()) void deleteFrame(frameId);
         return;
       }
       const linkId = selectedLinkId.value;
@@ -1010,6 +1112,7 @@ if (isTest) {
     selectCardFromStream,
     selectCardFromBoard,
     selectSingleCard,
+    setBoardViewportLocal,
   };
   document.documentElement.dataset.test = "true";
 } else if ("serviceWorker" in navigator) {

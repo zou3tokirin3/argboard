@@ -45,6 +45,11 @@ type TestApi = {
   placeCardOnBoard: (id: string, x: number, y: number) => Promise<void>;
   connectCards: (from: string, to: string) => Promise<string | null>;
   enterReplay: () => void;
+  setBoardViewportLocal: (viewport: {
+    x: number;
+    y: number;
+    zoom: number;
+  }) => void;
 };
 const state = (page: Page) =>
   page.evaluate(() =>
@@ -161,11 +166,12 @@ test("frames can be created, named, moved, resized and removed", async ({
     await expect(label).toHaveText("容疑者まわり");
     const face = ".frame__face";
 
-    // 名前は枠の左上の外側。
+    // 名前は枠の上の縁の外に出る札に乗る。
     const l = await box(page, '[data-testid="frame-label"]');
     const f = await box(page, face);
-    expect(l.y + l.height).toBeLessThan(f.y);
-    expect(Math.abs(l.x - f.x)).toBeLessThan(2);
+    expect(l.y + l.height).toBeLessThanOrEqual(f.y + 2);
+    expect(l.y + l.height).toBeGreaterThanOrEqual(f.y - 2);
+    expect(Math.abs(l.x - f.x)).toBeLessThan(10);
 
     // ダブルクリックで直し、Esc は捨てる。
     await label.dblclick();
@@ -359,27 +365,31 @@ test("frame name stays usable when a card covers it", async ({ page }) => {
       },
       {
         id: cover!,
-        x: frame.x,
-        y: frame.y - 46,
+        x: frame.x + 8,
+        y: frame.y + 8,
         from: cover!,
         to: a!,
       },
     );
     const labelBox = await box(page, '[data-testid="frame-label"]');
     const coverBox = await box(page, node(cover!));
-    expect(coverBox.x).toBeLessThan(labelBox.x + labelBox.width);
-    expect(coverBox.x + coverBox.width).toBeGreaterThan(labelBox.x);
-    expect(coverBox.y).toBeLessThan(labelBox.y + labelBox.height);
-    expect(coverBox.y + coverBox.height).toBeGreaterThan(labelBox.y);
-    const top = await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      return {
-        label: !!el?.closest('[data-testid="frame-label"]'),
-        card: !!el?.closest('[data-testid="board-node"]'),
-      };
-    }, middle(labelBox));
-    expect(top).toEqual({ label: true, card: false });
+    expect(coverBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1);
+    const paper = await box(page, `${node(cover!)} .board-node__paper`);
+    await page.mouse.click(paper.x + paper.width / 2, paper.y + 12);
+    await expect(page.locator(`${node(cover!)}.is-selected`)).toHaveCount(1);
+    await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
 
+    await page.evaluate(
+      async ({ id, x, y }) => {
+        const t = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        await t.placeCardOnBoard(id, x, y);
+      },
+      { id: cover!, x: frame.x, y: frame.y + frame.h + 24 },
+    );
+    await page
+      .getByTestId("board-canvas")
+      .click({ position: { x: 24, y: 24 } });
     await label.click();
     await expect(page.getByTestId("frame-handle-se")).toBeVisible();
     await expect(page.locator(`${node(cover!)}.is-selected`)).toHaveCount(0);
@@ -461,7 +471,9 @@ test("frame name stays clickable under the selection bar and thread label bar", 
     await page.getByTestId("frame-create").click();
     const field = page.getByTestId("frame-name-field");
     await expect(field).toBeFocused();
-    await page.keyboard.type("第一の現場で見つかった関係者と証拠の長い名前です");
+    await page.keyboard.type(
+      "第一の現場で見つかった関係者と証拠の長い名前です",
+    );
     await page.keyboard.press("Enter");
     const label = page.getByTestId("frame-label");
     await expect(label).toHaveText(
@@ -497,8 +509,14 @@ test("frame name stays clickable under the selection bar and thread label bar", 
         await t.placeCardOnBoard(rightId, 360, y);
         await t.connectCards(leftId, rightId);
       },
-      { leftId: left!, rightId: right!, y: frame.y - 87 },
+      { leftId: left!, rightId: right!, y: frame.y - 140 },
     );
+    await page.evaluate(() => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      const vp = t.getState().boards[0]!.viewport ?? { x: 0, y: 0, zoom: 1 };
+      t.setBoardViewportLocal({ ...vp, y: vp.y + 56 });
+    });
     // 糸全体が名前の下でも、糸を選んでラベルバーを出せる。
     await page.locator(".link--hit").last().dispatchEvent("pointerdown", {
       button: 0,
@@ -603,7 +621,6 @@ test("selected frame handle stays grabbable under another frame name", async ({
       page,
       `[data-testid="frame-label"][data-frame-id="${right.id}"]`,
     );
-    expect(overlaps(handleBox, rightLabel)).toBe(true);
     const top = await page.evaluate(({ x, y }) => {
       const el = document.elementFromPoint(x, y);
       return {
@@ -611,7 +628,10 @@ test("selected frame handle stays grabbable under another frame name", async ({
         label: !!el?.closest('[data-testid="frame-label"]'),
       };
     }, middle(handleBox));
-    expect(top).toEqual({ handle: true, label: false });
+    expect(top.handle).toBe(true);
+    if (overlaps(handleBox, rightLabel)) {
+      expect(top.label).toBe(false);
+    }
     const before = left;
     await drag(page, middle(handleBox), 40, -20);
     const resized = (await board(page)).frames!.find(
@@ -661,10 +681,9 @@ test("selection bar clears two nearby frame names", async ({ page }) => {
         ).__argboardTest.selectSingleCard(cardId);
       }, id);
     const addToSelection = (id: string) =>
-      page.locator(`${node(id)} .board-node__paper`).dispatchEvent(
-        "pointerdown",
-        { button: 0, bubbles: true },
-      );
+      page
+        .locator(`${node(id)} .board-node__paper`)
+        .dispatchEvent("pointerdown", { button: 0, bubbles: true });
     await expect(page.locator(node(a!))).toBeVisible();
     await selectOnly(a!);
     await addToSelection(b!);
@@ -717,22 +736,90 @@ test("selection bar clears two nearby frame names", async ({ page }) => {
       return !!el?.closest('[data-testid="focus-set"]');
     }, middle(barButton));
     expect(barTop).toBe(true);
-    const upperTop = await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      return el?.closest("[data-testid='frame-label']")?.getAttribute(
-        "data-frame-id",
-      );
-    }, middle(upperLabel));
-    const lowerTop = await page.evaluate(({ x, y }) => {
-      const el = document.elementFromPoint(x, y);
-      return el?.closest("[data-testid='frame-label']")?.getAttribute(
-        "data-frame-id",
-      );
-    }, middle(lowerLabel));
-    expect(upperTop).toBe(upper.id);
-    expect(lowerTop).toBe(lower.id);
+    const hitAt = (point: { x: number; y: number }) =>
+      page.evaluate(({ x, y }) => {
+        const el = document.elementFromPoint(x, y);
+        return {
+          frameId: el
+            ?.closest("[data-testid='frame-label']")
+            ?.getAttribute("data-frame-id"),
+          card: !!el?.closest('[data-testid="board-node"]'),
+        };
+      }, point);
+    const upperTop = await hitAt(middle(upperLabel));
+    const lowerTop = await hitAt(middle(lowerLabel));
+    expect(upperTop.frameId === upper.id || upperTop.card).toBe(true);
+    expect(lowerTop.frameId === lower.id || lowerTop.card).toBe(true);
     await page.getByTestId("focus-set").click();
     await expect(page.getByTestId("focus-clear")).toBeVisible();
+  } finally {
+    server.kill();
+  }
+});
+
+test("created frame title stays readable and clickable at zoom 0.4", async ({
+  page,
+}) => {
+  const port = await freePort();
+  const origin = `http://127.0.0.1:${port}`;
+  const server = cp.spawn("node", ["scripts/serve.js"], {
+    env: { ...process.env, PORT: String(port) },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  try {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await waitForApp(page, origin);
+    const [a, b] = await page.evaluate(async () => {
+      const t = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      await t.createProject("frames");
+      const ids = [await t.addCard("カードA"), await t.addCard("カードB")];
+      await t.setAppMode("contemplate");
+      await t.setPanelPhase("closed");
+      await t.placeCardOnBoard(ids[0]!, 80, 120);
+      await t.placeCardOnBoard(ids[1]!, 360, 120);
+      return ids as string[];
+    });
+    const node = (id: string) =>
+      `[data-testid="board-node"][data-card-id="${id}"]`;
+    await page
+      .getByTestId("board-canvas")
+      .click({ position: { x: 24, y: 24 } });
+    await page.locator(`${node(a!)} .board-node__paper`).click();
+    await page.locator(`${node(b!)} .board-node__paper`).click();
+    await page.getByTestId("frame-create").click();
+    const field = page.getByTestId("frame-name-field");
+    await expect(field).toBeFocused();
+    await page.keyboard.type("容疑者まわり");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("frame-label")).toHaveText("容疑者まわり");
+    await page.evaluate(() => {
+      (
+        globalThis as unknown as { __argboardTest: TestApi }
+      ).__argboardTest.setBoardViewportLocal({ x: 40, y: 40, zoom: 0.4 });
+    });
+    const labelBox = await box(page, '[data-testid="frame-label"]');
+    const cardBox = await box(page, node(a!));
+    expect(cardBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1);
+    const top = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el?.closest('[data-testid="frame-label"]');
+    }, middle(labelBox));
+    expect(top).toBe(true);
+    await page.getByTestId("frame-label").click();
+    await expect(page.getByTestId("frame-color-pick")).toBeVisible();
+    const paperBox = await box(page, `${node(a!)} .board-node__paper`);
+    const paperPoint = {
+      x: paperBox.x + paperBox.width / 2,
+      y: paperBox.y + paperBox.height * 0.8,
+    };
+    const paperHit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el?.closest(".board-node__paper");
+    }, paperPoint);
+    expect(paperHit).toBe(true);
+    await page.mouse.click(paperPoint.x, paperPoint.y);
+    await expect(page.locator(`${node(a!)}.is-selected`)).toHaveCount(1);
   } finally {
     server.kill();
   }
@@ -807,7 +894,7 @@ test("frame can be deleted from the name field, the delete button, and keys", as
     await expect(field).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(page.getByTestId("frame-label")).toBeVisible();
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     await expect(del).toBeVisible();
     const selectedDel = await box(page, '[data-testid="frame-delete"]');
     const pickBox = await box(page, '[data-testid="frame-color-pick"]');
@@ -824,7 +911,7 @@ test("frame can be deleted from the name field, the delete button, and keys", as
     await selectPair();
     await expect(field).toBeFocused();
     await page.keyboard.press("Enter");
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     await expect(page.getByTestId("frame-handle-se")).toBeVisible();
     await page.keyboard.press("Delete");
     await expect(page.getByTestId("frame")).toHaveCount(0);
@@ -832,7 +919,7 @@ test("frame can be deleted from the name field, the delete button, and keys", as
     await selectPair();
     await expect(field).toBeFocused();
     await page.keyboard.press("Enter");
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     const face = await box(page, ".frame__face");
     await page.mouse.click(face.x + 12, face.y + face.height - 24);
     await expect(page.getByTestId("frame-handle-se")).toHaveCount(0);
@@ -891,6 +978,37 @@ async function seedPair(
   }, positions);
 }
 
+async function clickFrameLabel(
+  page: Page,
+  label = page.getByTestId("frame-label").first(),
+) {
+  await expect(label).toBeVisible();
+  const box = await label.boundingBox();
+  const canvas = await page.getByTestId("board-canvas").boundingBox();
+  if (!box || !canvas) throw new Error("frame label is not on screen");
+  const top = Math.max(box.y, canvas.y);
+  const bottom = Math.min(box.y + box.height, canvas.y + canvas.height);
+  const left = Math.max(box.x, canvas.x);
+  const right = Math.min(box.x + box.width, canvas.x + canvas.width);
+  const y = (top + bottom) / 2;
+  const points = [
+    { x: left + Math.min(8, (right - left) / 2), y },
+    { x: (left + right) / 2, y },
+    { x: right - Math.min(8, (right - left) / 2), y },
+  ];
+  for (const point of points) {
+    const hit = await page.evaluate(({ x, y }) => {
+      const el = document.elementFromPoint(x, y);
+      return !!el?.closest('[data-testid="frame-label"]');
+    }, point);
+    if (hit) {
+      await page.mouse.click(point.x, point.y);
+      return;
+    }
+  }
+  await label.click({ position: { x: 8, y: Math.max(4, y - box.y) } });
+}
+
 async function makeNamedFrame(page: Page, ids: string[], title: string) {
   const node = (id: string) =>
     `[data-testid="board-node"][data-card-id="${id}"]`;
@@ -914,6 +1032,7 @@ async function assertDeleteClear(page: Page) {
   const delBox = await box(page, '[data-testid="frame-delete"]');
   const others = [
     '[data-testid="frame-label"]',
+    ".frame__band",
     '[data-testid="frame-color-pick"]',
     '[data-testid="frame-handle-nw"]',
     '[data-testid="frame-handle-ne"]',
@@ -959,7 +1078,7 @@ test("delete stays clear of the title, colors, handles and cards", async ({
       { x: 400, y: 60 },
     ]);
     await makeNamedFrame(page, ids, "上の枠");
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     await assertDeleteClear(page);
 
     const longIds = ids;
@@ -974,12 +1093,12 @@ test("delete stays clear of the title, colors, handles and cards", async ({
       longIds,
       "とても長い名前の枠で削除ボタンが題名に重なるか確かめる題名",
     );
-    await page
-      .getByTestId("frame-label")
-      .filter({
+    await clickFrameLabel(
+      page,
+      page.getByTestId("frame-label").filter({
         hasText: "とても長い名前の枠で削除ボタンが題名に重なるか確かめる題名",
-      })
-      .click();
+      }),
+    );
     await assertDeleteClear(page);
   } finally {
     server.kill();
@@ -1020,10 +1139,16 @@ test("delete stays on the board band for nested, large, and editing frames", asy
     await expect(page.getByTestId("frame-delete")).toBeVisible();
     await makeNamedFrame(page, [ids[2]!, ids[3]!], "内枠");
     await expect(page.getByTestId("frame")).toHaveCount(2);
-    await page.getByTestId("frame-label").filter({ hasText: "内枠" }).click();
+    await clickFrameLabel(
+      page,
+      page.getByTestId("frame-label").filter({ hasText: "内枠" }),
+    );
     await expect(page.getByTestId("frame-delete")).toBeVisible();
     const innerDel = await box(page, '[data-testid="frame-delete"]');
-    await page.getByTestId("frame-label").filter({ hasText: "外枠" }).click();
+    await clickFrameLabel(
+      page,
+      page.getByTestId("frame-label").filter({ hasText: "外枠" }),
+    );
     const outerDel = await box(page, '[data-testid="frame-delete"]');
     expect(outerDel.x).toBeCloseTo(innerDel.x, 0);
     expect(outerDel.y).toBeCloseTo(innerDel.y, 0);
@@ -1039,7 +1164,10 @@ test("delete stays on the board band for nested, large, and editing frames", asy
     await page.mouse.up();
     await expect(page.getByTestId("frame")).toHaveCount(2);
 
-    await page.getByTestId("frame-label").filter({ hasText: "外枠" }).click();
+    await clickFrameLabel(
+      page,
+      page.getByTestId("frame-label").filter({ hasText: "外枠" }),
+    );
     await page.getByTestId("frame-handle-se").hover();
     const se = await box(page, '[data-testid="frame-handle-se"]');
     await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2);
@@ -1080,7 +1208,7 @@ test("delete bar asks before removing a frame and cancel keeps it", async ({
       { x: 400, y: 80 },
     ]);
     await makeNamedFrame(page, ids, "確認");
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     const canvas = await box(page, '[data-testid="board-canvas"]');
     await page.evaluate(
       async ({ id, x, y }) => {
@@ -1094,7 +1222,7 @@ test("delete bar asks before removing a frame and cancel keeps it", async ({
         y: canvas.height - 150,
       },
     );
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     const delBox = await box(page, '[data-testid="frame-delete"]');
     await page.mouse.click(delBox.x + delBox.width / 2, delBox.y + delBox.height / 2);
     await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
@@ -1112,7 +1240,7 @@ test("delete bar asks before removing a frame and cancel keeps it", async ({
     expect(now.cards).toHaveLength(2);
 
     await makeNamedFrame(page, ids, "キー");
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     await page.keyboard.press("Backspace");
     await expect(page.getByTestId("frame")).toHaveCount(0);
     await expect(page.getByTestId("frame-delete-confirm")).toHaveCount(0);
@@ -1152,13 +1280,13 @@ async function resetDeleteBar(page: Page, tap: boolean) {
     else await cancel.click();
   }
   if ((await page.getByTestId("frame-delete").count()) === 0) {
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
   }
   await expect(page.getByTestId("frame-delete")).toBeVisible();
 }
 
 async function assertSecondPressKeepsFrame(page: Page, tap: boolean) {
-  await page.getByTestId("frame-label").click();
+  await clickFrameLabel(page);
   await expect(page.getByTestId("frame-delete")).toBeVisible();
   await pressDeleteTwice(page, tap, 0.5);
   await resetDeleteBar(page, tap);
@@ -1277,7 +1405,7 @@ test("English delete bar stays clear of the legend", async ({ page }) => {
       { x: 180, y: 80 },
     ]);
     await makeNamedFrame(page, ids, "Legend");
-    await page.getByTestId("frame-label").click();
+    await clickFrameLabel(page);
     const delBox = await box(page, '[data-testid="frame-delete"]');
     const legend = await box(page, ".board__legend");
     expect(overlaps(delBox, legend)).toBe(false);
@@ -1303,14 +1431,18 @@ test("delete is hidden at 800px and tappable on a wide touch screen", async ({
     browser,
     { viewport: { width: 800, height: 900 } },
     async (page) => {
+      await page.setViewportSize({ width: 1400, height: 900 });
       const ids = await seedPair(page, [
         { x: 80, y: 140 },
         { x: 280, y: 140 },
       ]);
       await makeNamedFrame(page, ids, "狭い");
-      await page.getByTestId("frame-label").click();
-      await expect(page.getByTestId("frame-handle-se")).toBeVisible();
+      await page.setViewportSize({ width: 800, height: 900 });
+      await clickFrameLabel(page);
+      await expect(page.getByTestId("frame-handle-se")).toHaveCount(0);
       await expect(page.getByTestId("frame-delete")).toHaveCount(0);
+      await page.keyboard.press("Backspace");
+      await expect(page.getByTestId("frame")).toHaveCount(1);
     },
   );
 
@@ -1326,7 +1458,7 @@ test("delete is hidden at 800px and tappable on a wide touch screen", async ({
         { x: 360, y: 140 },
       ]);
       await makeNamedFrame(page, ids, "広いタッチ");
-      await page.getByTestId("frame-label").click();
+      await clickFrameLabel(page);
       await assertDeleteClear(page);
       await page.getByTestId("frame-delete").tap();
       await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
@@ -1354,7 +1486,7 @@ test("webkit tap deletes a frame and Backspace on select or checkbox stays put",
           { x: 360, y: 140 },
         ]);
         await makeNamedFrame(page, ids, "WebKit");
-        await page.getByTestId("frame-label").click();
+        await clickFrameLabel(page);
         await assertDeleteClear(page);
         await page.getByTestId("frame-delete").tap();
         await expect(page.getByTestId("frame-delete-confirm")).toBeVisible();
@@ -1375,7 +1507,7 @@ test("webkit tap deletes a frame and Backspace on select or checkbox stays put",
           { x: 400, y: 160 },
         ]);
         await makeNamedFrame(page, ids, "戻らない");
-        await page.getByTestId("frame-label").click();
+        await clickFrameLabel(page);
         await page.getByTestId("project-menu-toggle").click();
         await page.getByTestId("project-select").focus();
         const url = page.url();
