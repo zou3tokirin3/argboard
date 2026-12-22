@@ -5,7 +5,7 @@ import { boardContentBounds, fitViewportToRect } from "./board-fit.ts";
 import {
   type Corner,
   editingFrameId,
-  FrameBands,
+  FRAME_BAND,
   FrameDeleteBar,
   FrameHandles,
   FrameLabels,
@@ -2081,7 +2081,7 @@ export function BoardView() {
             frame={editingFrame}
             style={{
               left: `${viewport.x + editingFrame.x * viewport.zoom}px`,
-              top: `${Math.max(0, viewport.y + editingFrame.y * viewport.zoom)}px`,
+              top: `${Math.max(0, viewport.y + editingFrame.y * viewport.zoom - FRAME_BAND)}px`,
             }}
           />
         ) : null}
@@ -2144,7 +2144,6 @@ export function BoardView() {
           >
             <FrameLayer
               frames={frames}
-              zoom={viewport.zoom}
               onFacePointerDown={narrow ? onFrameFacePointerDown : undefined}
             />
             <g class="links links--visual">
@@ -2233,7 +2232,6 @@ export function BoardView() {
             <g
               transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
             >
-              <FrameBands frames={frames} zoom={viewport.zoom} />
               <FrameLabels
                 frames={frames}
                 zoom={viewport.zoom}

@@ -24,7 +24,7 @@ test("boardContentBounds unions frames and placed cards", () => {
   );
   assert.ok(bounds);
   assert.equal(bounds.x, 10);
-  assert.equal(bounds.y, 10);
+  assert.equal(bounds.y, -20);
   assert.ok(bounds.w >= 80);
   assert.ok(bounds.h >= 60);
 });

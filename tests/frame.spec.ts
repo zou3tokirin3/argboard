@@ -166,11 +166,11 @@ test("frames can be created, named, moved, resized and removed", async ({
     await expect(label).toHaveText("容疑者まわり");
     const face = ".frame__face";
 
-    // 名前は枠の上の色の帯に乗る。
+    // 名前は枠の上の縁の外に出る札に乗る。
     const l = await box(page, '[data-testid="frame-label"]');
     const f = await box(page, face);
-    expect(l.y).toBeGreaterThanOrEqual(f.y - 1);
-    expect(l.y + l.height).toBeLessThanOrEqual(f.y + 32);
+    expect(l.y + l.height).toBeLessThanOrEqual(f.y + 2);
+    expect(l.y + l.height).toBeGreaterThanOrEqual(f.y - 2);
     expect(Math.abs(l.x - f.x)).toBeLessThan(10);
 
     // ダブルクリックで直し、Esc は捨てる。
@@ -373,15 +373,9 @@ test("frame name stays usable when a card covers it", async ({ page }) => {
     );
     const labelBox = await box(page, '[data-testid="frame-label"]');
     const coverBox = await box(page, node(cover!));
-    expect(coverBox.x).toBeLessThan(labelBox.x + labelBox.width);
-    expect(coverBox.x + coverBox.width).toBeGreaterThan(labelBox.x);
-    expect(coverBox.y).toBeLessThan(labelBox.y + labelBox.height);
-    expect(coverBox.y + coverBox.height).toBeGreaterThan(labelBox.y);
-    const overlap = {
-      x: Math.max(labelBox.x, coverBox.x) + 8,
-      y: Math.max(labelBox.y, coverBox.y) + 8,
-    };
-    await page.mouse.click(overlap.x, overlap.y);
+    expect(coverBox.y).toBeGreaterThanOrEqual(labelBox.y + labelBox.height - 1);
+    const paper = await box(page, `${node(cover!)} .board-node__paper`);
+    await page.mouse.click(paper.x + paper.width / 2, paper.y + 12);
     await expect(page.locator(`${node(cover!)}.is-selected`)).toHaveCount(1);
     await expect(page.getByTestId("frame-color-pick")).toHaveCount(0);
 

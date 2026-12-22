@@ -79,83 +79,61 @@ function orderFrames(frames: readonly Frame[]): Frame[] {
   );
 }
 
-/** カードの上に重ねる題名の帯。文字の下地を隠さない。 */
-export function FrameBands({
-  frames,
-  zoom,
-}: {
-  frames: readonly Frame[];
-  zoom: number;
-}) {
-  return (
-    <g class="frame-bands">
-      {orderFrames(frames).map((frame) => {
-        const band = Math.min(frame.h, FRAME_BAND / zoom);
-        return (
-          <rect
-            key={frame.id}
-            class={`frame frame--${frameColorOf(frame)} frame__band`}
-            x={frame.x}
-            y={frame.y}
-            width={frame.w}
-            height={band}
-          />
-        );
-      })}
-    </g>
-  );
+/** 題名の札を、枠の上端より上に置く画面上のずれ。盤面の外には出さない。 */
+export function frameTagOffsetY(
+  frameY: number,
+  zoom: number,
+  viewportY: number,
+): number {
+  const natural = viewportY + frameY * zoom - FRAME_BAND;
+  return Math.max(0, -natural) - FRAME_BAND;
 }
 
-/** 枠の面は最奥のまま。名前はカードの上に置く。 */
+function tagWidth(title: string, maxWidth: number): number {
+  const text = title.trim() || t("board.frame.untitled");
+  let units = 0;
+  for (const char of text) units += char <= "\u007f" ? 0.6 : 1;
+  return Math.min(maxWidth, Math.max(36, Math.ceil(units * 14 + 16)));
+}
+
+/** 枠の面は最奥のまま。題名の札は枠の外に置く。 */
 export function FrameLayer({
   frames,
-  zoom,
   onFacePointerDown,
 }: {
   frames: readonly Frame[];
-  zoom: number;
   onFacePointerDown?: (event: PointerEvent, frameId: string) => void;
 }) {
   const ordered = orderFrames(frames);
   const viewOnly = Boolean(onFacePointerDown);
   return (
     <g class="frames">
-      {ordered.map((frame) => {
-        const band = Math.min(frame.h, FRAME_BAND / zoom);
-        return (
-          <g
-            key={frame.id}
-            class={`frame frame--${frameColorOf(frame)} ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
-            data-testid="frame"
-            data-frame-id={frame.id}
-          >
-            <rect
-              class="frame__face"
-              x={frame.x}
-              y={frame.y}
-              width={frame.w}
-              height={frame.h}
-              onPointerDown={
-                viewOnly
-                  ? (event) => onFacePointerDown?.(event, frame.id)
-                  : undefined
-              }
-            />
-            <rect
-              class="frame__band"
-              x={frame.x}
-              y={frame.y}
-              width={frame.w}
-              height={band}
-            />
-          </g>
-        );
-      })}
+      {ordered.map((frame) => (
+        <g
+          key={frame.id}
+          class={`frame frame--${frameColorOf(frame)} ${selectedFrameId.value === frame.id ? "is-selected" : ""}`}
+          data-testid="frame"
+          data-frame-id={frame.id}
+        >
+          <rect
+            class="frame__face"
+            x={frame.x}
+            y={frame.y}
+            width={frame.w}
+            height={frame.h}
+            onPointerDown={
+              viewOnly
+                ? (event) => onFacePointerDown?.(event, frame.id)
+                : undefined
+            }
+          />
+        </g>
+      ))}
     </g>
   );
 }
 
-/** 題名の帯。カードより手前に描き、カードの上ではクリックをカードへ渡す。 */
+/** 題名の札。枠の上の縁の外に出し、カードの上部を隠さない。 */
 export function FrameLabels({
   frames,
   zoom,
@@ -176,6 +154,7 @@ export function FrameLabels({
   const ordered = orderFrames(frames);
   const narrow = useNarrowScreen();
   const labelRefs = useRef(new Map<string, HTMLDivElement>());
+  const [tagWidths, setTagWidths] = useState<Record<string, number>>({});
   const [layout, setLayout] = useState<{
     canvas: { width: number; height: number };
     labels: Record<string, Rect>;
@@ -191,6 +170,7 @@ export function FrameLabels({
     if (!canvas) return;
     const canvasRect = canvas.getBoundingClientRect();
     const labels: Record<string, Rect> = {};
+    const widths: Record<string, number> = {};
     for (const [id, el] of labelRefs.current) {
       const box = el.getBoundingClientRect();
       labels[id] = {
@@ -199,6 +179,7 @@ export function FrameLabels({
         width: box.width,
         height: box.height,
       };
+      widths[id] = box.width;
     }
     const field = canvas.querySelector(".board__frame-field");
     if (field && editingFrameId.value) {
@@ -217,6 +198,9 @@ export function FrameLabels({
     setLayout((prev) =>
       JSON.stringify(prev) === JSON.stringify(next) ? prev : next,
     );
+    setTagWidths((prev) =>
+      JSON.stringify(prev) === JSON.stringify(widths) ? prev : widths,
+    );
   }, [canvasRef, stamp]);
   const selected = frames.find((frame) => frame.id === selectedFrameId.value);
   const pick = pickSize();
@@ -225,7 +209,10 @@ export function FrameLabels({
     (selected
       ? {
           x: viewport.x + selected.x * zoom,
-          y: viewport.y + selected.y * zoom,
+          y:
+            viewport.y +
+            selected.y * zoom +
+            frameTagOffsetY(selected.y, zoom, viewport.y),
           width: Math.max(selected.w * zoom, 24),
           height: LABEL.height,
         }
@@ -251,10 +238,21 @@ export function FrameLabels({
                 class={`frame frame--${frameColorOf(frame)}`}
                 transform={`translate(${frame.x} ${frame.y}) scale(${1 / zoom})`}
               >
+                <rect
+                  class="frame__band"
+                  x="0"
+                  y={frameTagOffsetY(frame.y, zoom, viewport.y)}
+                  width={
+                    tagWidths[frame.id] ??
+                    tagWidth(frame.title, Math.max(frame.w * zoom, 24))
+                  }
+                  height={LABEL.height}
+                  rx="4"
+                />
                 <foreignObject
                   class="frame__label-box"
                   x="0"
-                  y={Math.max(0, -(viewport.y + frame.y * zoom))}
+                  y={frameTagOffsetY(frame.y, zoom, viewport.y)}
                   width={Math.max(frame.w * zoom, 24)}
                   height={LABEL.height}
                 >

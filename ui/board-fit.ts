@@ -39,7 +39,14 @@ export function boardContentBounds(
 ): FitRect | null {
   const rects: FitRect[] = [];
   for (const frame of board.frames ?? []) {
-    rects.push({ x: frame.x, y: frame.y, w: frame.w, h: frame.h });
+    // 題名の札は枠の上端の外に出る。全体表示で切れないように含める。
+    const tag = 30;
+    rects.push({
+      x: frame.x,
+      y: frame.y - tag,
+      w: frame.w,
+      h: frame.h + tag,
+    });
   }
   for (const id of board.cardIds) {
     if (!board.positions[id]) continue;
