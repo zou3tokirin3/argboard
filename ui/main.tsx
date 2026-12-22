@@ -702,6 +702,7 @@ function RightPanelB() {
 
   useEffect(() => {
     phoneInspectorVisible.value = phoneInspectorShown;
+    if (!phoneInspectorShown) pendingCardDeleteIds.value = [];
     return () => {
       phoneInspectorVisible.value = false;
     };

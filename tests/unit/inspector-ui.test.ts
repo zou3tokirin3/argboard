@@ -28,3 +28,16 @@ test("inspector source keeps confirm-delete and drops the quick-edit eyebrow", (
   assert.match(source, /ResizeObserver/);
   assert.doesNotMatch(source, /class="inspector__danger"\s+data-testid="card-delete"/);
 });
+
+test("delete confirm clears when the phone inspector hides and keeps buttons on their own row", () => {
+  const main = readFileSync(new URL("../../ui/main.tsx", import.meta.url), "utf8");
+  const inspector = readFileSync(new URL("../../ui/inspector.tsx", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../../ui/styles.css", import.meta.url), "utf8");
+  assert.match(main, /if \(!phoneInspectorShown\) pendingCardDeleteIds\.value = \[\];/);
+  assert.match(inspector, /ref=\{confirmRef\}/);
+  assert.match(inspector, /confirmRef\.current\?\.scrollIntoView\(\{ block: "nearest" \}\)/);
+  assert.match(inspector, /class="inspector__delete-actions"/);
+  assert.match(styles, /\.inspector__delete-confirm > span \{[^}]*flex: 1 0 100%;/s);
+  assert.match(styles, /\.inspector__delete-confirm > span \{[^}]*-webkit-line-clamp: 2;/s);
+  assert.match(styles, /\.inspector__delete-actions \{[^}]*display: flex;/s);
+});

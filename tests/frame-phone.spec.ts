@@ -16,6 +16,7 @@ type TestApi = {
   importProjectFromText: (text: string) => Promise<unknown>;
   setAppMode: (mode: "contemplate") => Promise<void>;
   setPanelPhase: (phase: "closed" | "rail") => Promise<void>;
+  selectSingleCard: (cardId: string) => void;
   placeCardOnBoard: (id: string, x: number, y: number) => Promise<void>;
   pasteExploreImage: (blob: Blob) => Promise<string | null>;
   setBoardViewportLocal: (viewport: {
@@ -87,6 +88,17 @@ const SEED = {
     },
   ],
   ui: { panelPhase: "closed" },
+};
+
+const LONG_TITLE =
+  "改札の張り紙に書かれた長い注意書き 端から端まで読むと三行以上になるくらい長い題名のカード";
+
+const LONG_TITLE_SEED = {
+  ...SEED,
+  id: "phone-delete-layout",
+  cards: SEED.cards.map((card) =>
+    card.id === "a" ? { ...card, title: LONG_TITLE } : card,
+  ),
 };
 
 async function withServer(run: (origin: string) => Promise<void>) {
@@ -465,6 +477,70 @@ for (const screen of [
     });
   });
 
+  test(`${screen.name}: card delete confirm clears when the inspector hides`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      const openConfirm = async () => {
+        await page.getByTestId("card-delete").scrollIntoViewIfNeeded();
+        await page.getByTestId("card-delete").tap();
+        await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+      };
+      const cardA = page.locator(
+        '[data-testid="board-node"][data-card-id="a"] .board-node__paper',
+      );
+      await cardA.tap();
+      await expect(page.getByTestId("phone-inspector")).toBeVisible();
+
+      await openConfirm();
+      await page.getByTestId("side-open").tap();
+      await expect(page.getByTestId("phone-inspector")).toHaveCount(0);
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+      await page.getByTestId("side-close").tap();
+      await expect(page.getByTestId("phone-inspector")).toBeVisible();
+      await expect(page.getByTestId("card-delete")).toBeVisible();
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+
+      await openConfirm();
+      await page.getByTestId("project-menu-toggle").tap();
+      await expect(page.getByTestId("phone-inspector")).toHaveCount(0);
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+      await page.getByTestId("project-menu-toggle").tap();
+      await expect(page.getByTestId("phone-inspector")).toBeVisible();
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+
+      await openConfirm();
+      await page.evaluate(async (png) => {
+        const bytes = Uint8Array.from(atob(png), (ch) => ch.charCodeAt(0));
+        const blob = new Blob([bytes], { type: "image/png" });
+        await (
+          globalThis as unknown as { __argboardTest: TestApi }
+        ).__argboardTest.pasteExploreImage(blob);
+      }, PNG_1X1.toString("base64"));
+      await expect(page.getByTestId("phone-inspector")).toHaveCount(0);
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+      await page.getByTestId("capture-image-staging-cancel").tap();
+      await expect(page.getByTestId("phone-inspector")).toBeVisible();
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+
+      await openConfirm();
+      await page.evaluate(() => {
+        (
+          globalThis as unknown as { __argboardTest: TestApi }
+        ).__argboardTest.selectSingleCard("b");
+      });
+      await expect(page.getByTestId("inspector-title")).toHaveValue(
+        "掲示板の暗号",
+      );
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+      expect((await apiState(page)).cards.map((card) => card.id)).toEqual([
+        "a",
+        "b",
+        "c",
+      ]);
+    });
+  });
+
   test(`${screen.name}: project menu stays wide and reachable`, async ({
     browser,
   }) => {
@@ -523,6 +599,124 @@ for (const screen of [
       await expect
         .poll(async () => (await apiState(page)).boards[0]!.viewport?.zoom ?? 1)
         .toBeGreaterThan(zoomBefore);
+    });
+  });
+}
+
+for (const screen of [
+  { name: "740x360", width: 740, height: 360 },
+  { name: "360x740", width: 360, height: 740 },
+] as const) {
+  test(`${screen.name}: single delete confirm clamps long titles and keeps buttons tappable`, async ({
+    browser,
+  }) => {
+    await withPhone(browser, screen, async (page) => {
+      await page.evaluate(async (seed) => {
+        const api = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        await api.importProjectFromText(JSON.stringify(seed));
+        await api.setAppMode("contemplate");
+        await api.setPanelPhase("closed");
+        api.selectSingleCard("a");
+      }, LONG_TITLE_SEED);
+      await expect(page.getByTestId("phone-inspector")).toBeVisible();
+      await expect(page.getByTestId("inspector-title")).toHaveValue(LONG_TITLE);
+
+      await page.getByTestId("card-delete").scrollIntoViewIfNeeded();
+      const deleteBox = await page.getByTestId("card-delete").boundingBox();
+      expect(deleteBox).not.toBeNull();
+      const tapX = deleteBox!.x + 40;
+      const tapY = deleteBox!.y + deleteBox!.height / 2;
+      await page.touchscreen.tap(tapX, tapY);
+      await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+
+      const info = await page.evaluate(
+        ({ tapX, tapY }) => {
+          const rectOf = (selector: string) => {
+            const el = document.querySelector(selector);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            return {
+              x: r.x,
+              y: r.y,
+              width: r.width,
+              height: r.height,
+              right: r.right,
+              bottom: r.bottom,
+            };
+          };
+          const hits = (selector: string) => {
+            const el = document.querySelector(selector);
+            if (!el) return false;
+            const r = el.getBoundingClientRect();
+            const found = document.elementFromPoint(
+              r.x + r.width / 2,
+              r.y + r.height / 2,
+            );
+            return !!found?.closest(selector);
+          };
+          const yes = document.querySelector('[data-testid="card-delete-yes"]');
+          const span = document.querySelector(
+            ".inspector__delete-confirm > span",
+          );
+          if (!yes || !span) throw new Error("delete confirm is missing");
+          const yesRect = yes.getBoundingClientRect();
+          const spanStyle = getComputedStyle(span);
+          return {
+            yes: rectOf('[data-testid="card-delete-yes"]')!,
+            no: rectOf('[data-testid="card-delete-no"]')!,
+            inspector: rectOf(".phone-inspector .inspector")!,
+            spanHeight: span.getBoundingClientRect().height,
+            lineHeight: Number.parseFloat(spanStyle.lineHeight),
+            lineClamp: spanStyle.getPropertyValue("-webkit-line-clamp"),
+            clamped:
+              (span as HTMLElement).scrollHeight >
+              (span as HTMLElement).clientHeight + 1,
+            yesHit: hits('[data-testid="card-delete-yes"]'),
+            noHit: hits('[data-testid="card-delete-no"]'),
+            tapHitsYes:
+              tapX >= yesRect.left &&
+              tapX <= yesRect.right &&
+              tapY >= yesRect.top &&
+              tapY <= yesRect.bottom,
+            yesCenter: {
+              x: yesRect.left + yesRect.width / 2,
+              y: yesRect.top + yesRect.height / 2,
+            },
+          };
+        },
+        { tapX, tapY },
+      );
+
+      expect(info.lineClamp).toBe("2");
+      expect(info.spanHeight).toBeLessThanOrEqual(info.lineHeight * 2 + 1);
+      if (screen.name === "360x740") expect(info.clamped).toBe(true);
+      for (const button of [info.yes, info.no]) {
+        expect(button.y).toBeGreaterThanOrEqual(0);
+        expect(button.x).toBeGreaterThanOrEqual(0);
+        expect(button.bottom).toBeLessThanOrEqual(screen.height);
+        expect(button.right).toBeLessThanOrEqual(screen.width);
+        expect(button.bottom).toBeLessThanOrEqual(info.inspector.bottom + 1);
+      }
+      expect(info.yesHit).toBe(true);
+      expect(info.noHit).toBe(true);
+      expect(info.tapHitsYes).toBe(false);
+
+      await page.touchscreen.tap(tapX, tapY);
+      await expect(page.getByTestId("card-delete-confirm")).toHaveCount(0);
+      expect((await apiState(page)).cards.some((card) => card.id === "a")).toBe(
+        true,
+      );
+
+      await page.getByTestId("card-delete").scrollIntoViewIfNeeded();
+      await page.getByTestId("card-delete").tap();
+      await expect(page.getByTestId("card-delete-confirm")).toBeVisible();
+      await page.touchscreen.tap(info.yesCenter.x, info.yesCenter.y);
+      await expect
+        .poll(async () =>
+          (await apiState(page)).cards.some((card) => card.id === "a"),
+        )
+        .toBe(false);
     });
   });
 }

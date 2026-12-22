@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
 import { CardImageField } from "./card-image-field.tsx";
 import { CardRoleToggle } from "./card-role-toggle.tsx";
@@ -82,14 +88,19 @@ function CardDeleteControl({ cardIds }: { cardIds: string[] }) {
   const pending = pendingCardDeleteIds.value;
   const asking = pending.length > 0 && sameCardIds(pending, cardIds);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLDivElement>(null);
   const titles = cardIds.map((id) => cardDeleteTitle(id));
   const many = cardIds.length > 1;
   const confirmText = many
     ? t("inspector.card.delete.many.confirm", { count: cardIds.length })
     : t("inspector.card.delete.confirm", { title: titles[0] ?? "" });
+  useLayoutEffect(() => {
+    if (!asking) return;
+    cancelRef.current?.focus({ preventScroll: true });
+    confirmRef.current?.scrollIntoView({ block: "nearest" });
+  }, [asking]);
   useEffect(() => {
     if (!asking) return;
-    cancelRef.current?.focus();
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       event.preventDefault();
@@ -102,6 +113,7 @@ function CardDeleteControl({ cardIds }: { cardIds: string[] }) {
   if (asking) {
     return (
       <div
+        ref={confirmRef}
         class="inspector__delete-confirm"
         data-testid="card-delete-confirm"
         role="group"
@@ -118,31 +130,33 @@ function CardDeleteControl({ cardIds }: { cardIds: string[] }) {
             ))}
           </ul>
         ) : null}
-        <button
-          ref={cancelRef}
-          type="button"
-          class="inspector__delete-cancel"
-          data-testid="card-delete-no"
-          onClick={() => {
-            pendingCardDeleteIds.value = [];
-          }}
-        >
-          {t("board.frame.delete.no")}
-        </button>
-        <button
-          type="button"
-          class="inspector__delete-yes"
-          data-testid="card-delete-yes"
-          onClick={() => {
-            const ids = [...cardIds];
-            pendingCardDeleteIds.value = [];
-            void (async () => {
-              for (const id of ids) await removeCard(id);
-            })();
-          }}
-        >
-          {t("board.frame.delete.yes")}
-        </button>
+        <div class="inspector__delete-actions">
+          <button
+            ref={cancelRef}
+            type="button"
+            class="inspector__delete-cancel"
+            data-testid="card-delete-no"
+            onClick={() => {
+              pendingCardDeleteIds.value = [];
+            }}
+          >
+            {t("board.frame.delete.no")}
+          </button>
+          <button
+            type="button"
+            class="inspector__delete-yes"
+            data-testid="card-delete-yes"
+            onClick={() => {
+              const ids = [...cardIds];
+              pendingCardDeleteIds.value = [];
+              void (async () => {
+                for (const id of ids) await removeCard(id);
+              })();
+            }}
+          >
+            {t("board.frame.delete.yes")}
+          </button>
+        </div>
       </div>
     );
   }
