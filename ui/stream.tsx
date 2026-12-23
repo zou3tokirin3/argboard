@@ -1323,6 +1323,14 @@ export function Stream() {
               : t("stream.count", { count: totalCount })}
           </span>
         </div>
+        {filtered.length > 0 ? (
+          <StreamStickyTrail
+            listRef={listRef}
+            visibleCards={displayCards}
+            cardById={cardById}
+            visibleIds={visibleIds}
+          />
+        ) : null}
         <div class="stream__list" ref={listRef}>
           {filtered.length === 0 ? (
             <p class="stream__empty" data-testid="stream-empty">
@@ -1339,30 +1347,22 @@ export function Stream() {
               })}
             </p>
           ) : (
-            <>
-              <StreamStickyTrail
-                listRef={listRef}
-                visibleCards={displayCards}
-                cardById={cardById}
-                visibleIds={visibleIds}
+            forest.roots.map((card) => (
+              <StreamTreeBranch
+                key={card.id}
+                card={card}
+                depth={0}
+                forest={forest}
+                collapsed={collapsed}
+                childCountByParent={childCountByParent}
+                boardCardIds={boardCardIds}
+                canDrag={canDrag}
+                replaying={replaying}
+                isContemplate={isContemplate}
+                allCards={cards}
+                viaHitTitle={searchHitViaTitle(card)}
               />
-              {forest.roots.map((card) => (
-                <StreamTreeBranch
-                  key={card.id}
-                  card={card}
-                  depth={0}
-                  forest={forest}
-                  collapsed={collapsed}
-                  childCountByParent={childCountByParent}
-                  boardCardIds={boardCardIds}
-                  canDrag={canDrag}
-                  replaying={replaying}
-                  isContemplate={isContemplate}
-                  allCards={cards}
-                  viaHitTitle={searchHitViaTitle(card)}
-                />
-              ))}
-            </>
+            ))
           )}
         </div>
       </div>

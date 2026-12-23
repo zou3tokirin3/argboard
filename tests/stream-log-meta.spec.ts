@@ -397,6 +397,49 @@ async function withDesktop(
   });
 }
 
+test("740x360: sticky trail does not cover the selected card actions", async ({
+  browser,
+}) => {
+  await withPhone(browser, { width: 740, height: 360 }, async (page) => {
+    const selectAndCenter = async (cardId: string) => {
+      await page.evaluate((id) => {
+        const api = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        api.selectSingleCard(id);
+      }, cardId);
+      await page.waitForTimeout(200);
+      await page.evaluate((id) => {
+        document
+          .querySelector(`[data-testid="stream-card"][data-card-id="${id}"]`)
+          ?.scrollIntoView({ block: "center" });
+      }, cardId);
+      await page.waitForTimeout(300);
+    };
+    await selectAndCenter("a");
+    await selectAndCenter("b");
+    await expect(page.getByTestId("stream-sticky-trail")).toBeVisible();
+    await expectSelectedRowFits(page, "b", null);
+    const overlaps = await page.evaluate(() => {
+      const trail = document
+        .querySelector('[data-testid="stream-sticky-trail"]')
+        ?.getBoundingClientRect();
+      const row = document
+        .querySelector(
+          '[data-testid="stream-card"][data-card-id="b"] .stream-card__meta-row',
+        )
+        ?.getBoundingClientRect();
+      if (!trail || !row) throw new Error("trail or row is missing");
+      return (
+        trail.left < row.right &&
+        row.left < trail.right &&
+        trail.top < row.bottom &&
+        row.top < trail.bottom
+      );
+    });
+    expect(overlaps).toBe(false);
+  });
+});
+
 for (const screen of [
   { name: "801x600", width: 801, height: 600 },
   { name: "1400x900", width: 1400, height: 900 },
