@@ -244,7 +244,16 @@ function primaryBoard(
 
 type Shift = { x: number; y: number };
 const NO_SHIFT: Shift = { x: 0, y: 0 };
+const SHIFT_SAME_PX = 0.05;
 const LABEL_CLEAR = 4;
+
+/** Subpixel rounding must not turn a settled position into another state update. */
+function shiftMoved(current: Shift, next: Shift): boolean {
+  return (
+    Math.abs(current.x - next.x) >= SHIFT_SAME_PX ||
+    Math.abs(current.y - next.y) >= SHIFT_SAME_PX
+  );
+}
 
 function overlapsRect(
   a: { left: number; right: number; top: number; bottom: number },
@@ -460,11 +469,12 @@ function usePlaceFocusBar(
   stamp: string,
 ): Shift {
   const [shift, setShift] = useState<Shift>(NO_SHIFT);
+  const placedRef = useRef<Shift>(NO_SHIFT);
   useLayoutEffect(() => {
     if (!active) {
-      setShift((current) =>
-        current.x === 0 && current.y === 0 ? current : NO_SHIFT,
-      );
+      if (!shiftMoved(placedRef.current, NO_SHIFT)) return;
+      placedRef.current = NO_SHIFT;
+      setShift(NO_SHIFT);
       return;
     }
     const canvas = canvasRef.current;
@@ -472,11 +482,12 @@ function usePlaceFocusBar(
       '[data-testid="board-focus"]',
     );
     if (!canvas || !el) return;
-    const next = placeFocusBar(canvas, el, shift);
-    setShift((current) =>
-      current.x === next.x && current.y === next.y ? current : next,
-    );
-  }, [active, stamp, shift, canvasRef]);
+    // Reading the shifted rect back must not re-trigger this layout effect.
+    const next = placeFocusBar(canvas, el, placedRef.current);
+    if (!shiftMoved(placedRef.current, next)) return;
+    placedRef.current = next;
+    setShift(next);
+  }, [active, stamp, canvasRef]);
   return shift;
 }
 
@@ -487,21 +498,22 @@ function useShiftClearOfLabels(
   stamp: string,
 ): Shift {
   const [shift, setShift] = useState<Shift>(NO_SHIFT);
+  const placedRef = useRef<Shift>(NO_SHIFT);
   useLayoutEffect(() => {
     if (!active) {
-      setShift((current) =>
-        current.x === 0 && current.y === 0 ? current : NO_SHIFT,
-      );
+      if (!shiftMoved(placedRef.current, NO_SHIFT)) return;
+      placedRef.current = NO_SHIFT;
+      setShift(NO_SHIFT);
       return;
     }
     const canvas = canvasRef.current;
     const el = canvas?.querySelector<HTMLElement>(selector);
     if (!canvas || !el) return;
-    const next = shiftClearOfFrameLabels(canvas, el, shift);
-    setShift((current) =>
-      current.x === next.x && current.y === next.y ? current : next,
-    );
-  }, [active, stamp, shift, canvasRef, selector]);
+    const next = shiftClearOfFrameLabels(canvas, el, placedRef.current);
+    if (!shiftMoved(placedRef.current, next)) return;
+    placedRef.current = next;
+    setShift(next);
+  }, [active, stamp, canvasRef, selector]);
   return shift;
 }
 
