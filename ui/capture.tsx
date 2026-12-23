@@ -6,7 +6,14 @@ import { parseCaptureLine } from "./capture-notation.ts";
 import { imageBlobFromDataTransfer } from "./clipboard-image.ts";
 import { useCompactChromeHints } from "./compact-chrome.ts";
 import { DigShovelIcon, DigStopButton } from "./digging-controls.tsx";
-import { CornerDownLeftIcon, PlusIcon, SquareDashedIcon } from "./icons.tsx";
+import { IconTip } from "./icon-tip.tsx";
+import {
+  CornerDownLeftIcon,
+  KeyIcon,
+  PlusIcon,
+  SquareDashedIcon,
+  XIcon,
+} from "./icons.tsx";
 import type { PreviewSurface } from "./image-preview-height.ts";
 import {
   clampPreviewHeight,
@@ -19,6 +26,7 @@ import { isLocalMediaRef } from "./media.ts";
 import {
   addCard,
   clearExploreImageDraft,
+  clearSearchKeyword,
   closeExploreCompose,
   commitExploreImageDraft,
   diggingCardId,
@@ -30,7 +38,9 @@ import {
   pasteExploreImage,
   patchExploreImageDraft,
   project,
+  searchKeyword,
   setImageReferenceCaptureMode,
+  setSearchKeyword,
   startDigging,
   stopDigging,
 } from "./state.ts";
@@ -173,6 +183,144 @@ function CaptureDiggingBar() {
         )}
       </span>
       <DigStopButton onClick={() => stopDigging()} />
+    </div>
+  );
+}
+
+function CaptureKeywordButton(props: {
+  active: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const label = t("capture.keyword.start");
+  return (
+    <IconTip align="end" label={label}>
+      <button
+        type="button"
+        class={`capture__keyword-btn${props.active ? " is-on" : ""}`}
+        data-testid="capture-keyword-btn"
+        aria-label={label}
+        title={label}
+        aria-pressed={props.active}
+        disabled={props.disabled}
+        onClick={props.onClick}
+      >
+        <KeyIcon />
+      </button>
+    </IconTip>
+  );
+}
+
+function CaptureKeywordChrome(props: {
+  editing: boolean;
+  disabled: boolean;
+  showIdleButton: boolean;
+  onStartEdit: () => void;
+  onCancelEdit: () => void;
+  onCommit: (query: string) => void;
+}) {
+  const keyword = searchKeyword.value;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const composingRef = useRef(false);
+
+  useEffect(() => {
+    if (!props.editing) return;
+    const el = inputRef.current;
+    if (!el) return;
+    el.value = keyword ?? "";
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [props.editing, keyword]);
+
+  if (props.editing) {
+    return (
+      <form
+        class="capture__keyword capture__keyword--edit"
+        data-testid="capture-keyword-edit"
+        onSubmit={(event) => {
+          event.preventDefault();
+          props.onCommit(inputRef.current?.value ?? "");
+        }}
+      >
+        <span class="capture__keyword-badge" aria-hidden="true">
+          <KeyIcon />
+        </span>
+        <input
+          ref={inputRef}
+          type="text"
+          class="capture__keyword-input"
+          data-testid="capture-keyword-input"
+          aria-label={t("capture.keyword.input.label")}
+          placeholder={t("capture.keyword.input.placeholder")}
+          autocomplete="off"
+          maxLength={200}
+          disabled={props.disabled}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onCompositionEnd={() => {
+            composingRef.current = false;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              props.onCancelEdit();
+              return;
+            }
+            if (
+              event.key === "Enter" &&
+              (event.isComposing ||
+                event.keyCode === 229 ||
+                composingRef.current)
+            ) {
+              event.preventDefault();
+            }
+          }}
+        />
+      </form>
+    );
+  }
+
+  if (keyword) {
+    const stop = t("capture.keyword.stop");
+    return (
+      <div
+        class="capture__keyword"
+        data-testid="capture-keyword-bar"
+        aria-label={t("capture.keyword.label", { query: keyword })}
+        aria-live="polite"
+      >
+        <span class="capture__keyword-source">
+          <span class="capture__keyword-badge" aria-hidden="true">
+            <KeyIcon />
+          </span>
+          <strong class="capture__keyword-title">{keyword}</strong>
+        </span>
+        <IconTip align="end" label={stop}>
+          <button
+            type="button"
+            class="dig-act dig-act--stop"
+            data-testid="capture-keyword-stop"
+            aria-label={stop}
+            title={stop}
+            disabled={props.disabled}
+            onClick={() => clearSearchKeyword()}
+          >
+            <XIcon />
+          </button>
+        </IconTip>
+      </div>
+    );
+  }
+
+  if (!props.showIdleButton) return null;
+  return (
+    <div class="capture__keyword capture__keyword--idle">
+      <CaptureKeywordButton
+        active={false}
+        disabled={props.disabled}
+        onClick={props.onStartEdit}
+      />
     </div>
   );
 }
@@ -574,6 +722,7 @@ export function Capture(props: { wide?: boolean }) {
   const [history, setHistory] = useState(readHistory);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [keywordEditing, setKeywordEditing] = useState(false);
   const draftRef = useRef("");
 
   // Pre-fill input with parent title prefix when digging starts or switches card.
@@ -733,10 +882,28 @@ export function Capture(props: { wide?: boolean }) {
         staging ? " capture-block--staging" : ""
       }${inCompose ? " capture-block--compose" : ""}${
         digging ? " capture-block--digging" : ""
-      }`}
+      }${searchKeyword.value || keywordEditing ? " capture-block--keyword" : ""}`}
       onDragOver={wide ? onImageDragOver : undefined}
       onDrop={wide ? onImageDrop : undefined}
     >
+      {inCompose ? <ExploreImageReference wide={wide} /> : null}
+      {!staging && digging ? <CaptureDiggingBar /> : null}
+      <CaptureKeywordChrome
+        editing={keywordEditing}
+        disabled={replaying}
+        showIdleButton={Boolean(staging)}
+        onStartEdit={() => setKeywordEditing(true)}
+        onCancelEdit={() => {
+          setKeywordEditing(false);
+          input.current?.focus();
+        }}
+        onCommit={(query) => {
+          if (!query.trim()) return;
+          setSearchKeyword(query);
+          setKeywordEditing(false);
+          input.current?.focus();
+        }}
+      />
       {staging ? (
         <ExploreImageStaging
           selectedTags={selectedTags}
@@ -745,8 +912,6 @@ export function Capture(props: { wide?: boolean }) {
           onCommitted={clearSelectedTags}
         />
       ) : null}
-      {inCompose ? <ExploreImageReference wide={wide} /> : null}
-      {!staging && digging ? <CaptureDiggingBar /> : null}
       {!staging ? (
         <>
           <form class="capture" onSubmit={submit}>
@@ -812,6 +977,11 @@ export function Capture(props: { wide?: boolean }) {
                     getStoryUntil={getStoryUntil}
                   />
                 ) : null}
+                <CaptureKeywordButton
+                  active={Boolean(searchKeyword.value) || keywordEditing}
+                  disabled={replaying}
+                  onClick={() => setKeywordEditing(true)}
+                />
               </div>
             </div>
             {/*

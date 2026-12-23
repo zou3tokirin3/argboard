@@ -653,6 +653,97 @@
     background: var(--bg);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 12%, transparent);
   }
+  .capture__keyword {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 40px;
+    padding: var(--space-1) var(--space-2) var(--space-1) var(--space-2);
+    border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line-strong));
+    border-bottom: 0;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    background: color-mix(in srgb, var(--accent) 8%, var(--bg-soft));
+  }
+  .capture-block--digging .capture__keyword {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+    border-top: 0;
+  }
+  .capture__keyword--idle {
+    justify-content: flex-end;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, var(--line-strong));
+    border-radius: var(--radius-sm);
+    margin-bottom: var(--space-2);
+  }
+  .capture__keyword-source {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-width: 0;
+    flex: 1;
+  }
+  .capture__keyword-badge {
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    color: var(--accent);
+  }
+  .capture__keyword-badge .icon,
+  .capture__keyword-btn .icon {
+    width: 16px;
+    height: 16px;
+  }
+  .capture__keyword-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: 600 var(--text-md)/1.3 "IBM Plex Sans JP", sans-serif;
+    color: var(--ink);
+  }
+  .capture__keyword-input {
+    flex: 1;
+    min-width: 0;
+    height: 32px;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--text-md);
+  }
+  .capture__keyword-input::placeholder {
+    color: var(--muted);
+  }
+  .capture-block--keyword .capture,
+  .capture-block--keyword .capture-image-staging {
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+  }
+  .capture__keyword-btn {
+    position: relative;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 1px dashed var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .capture__keyword-btn:hover:not(:disabled),
+  .capture__keyword-btn.is-on {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .capture__keyword-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
   .dig-act {
     display: grid;
     place-items: center;

@@ -147,6 +147,9 @@ export const boardFilterSync = signal(false);
 export const collapsedStreamBranches = signal<ReadonlySet<string>>(new Set());
 /** Session-only: card id whose captures get foundVia (T050). Not persisted. */
 export const diggingCardId = signal<string | null>(null);
+/** Session-only search term written into new card bodies. Not persisted. */
+export const searchKeyword = signal<string | null>(null);
+const SEARCH_KEYWORD_MAX = 200;
 
 /** While viewing a reference image: dig = finding, thought = 考察. Both keep foundVia. */
 export type ImageReferenceCaptureMode = "dig" | "thought";
@@ -222,6 +225,64 @@ export function stopDigging(): void {
   diggingCardId.value = null;
 }
 
+export function setSearchKeyword(raw: string): void {
+  const clean = raw.trim().slice(0, SEARCH_KEYWORD_MAX);
+  searchKeyword.value = clean || null;
+}
+
+export function clearSearchKeyword(): void {
+  searchKeyword.value = null;
+}
+
+function appendSearchKeyword(body: string | undefined): string | undefined {
+  const query = searchKeyword.value;
+  if (!query) return body;
+  const line = t("capture.keyword.bodyLine", { query });
+  return body ? `${body}\n${line}` : line;
+}
+
+/** Decode a card URL for search. `+` becomes a space. Broken escapes stay as-is. */
+export function decodeUrlForSearch(url: string): string {
+  const withSpaces = url.replace(/\+/g, " ");
+  let out = "";
+  for (let i = 0; i < withSpaces.length; ) {
+    if (withSpaces[i] !== "%") {
+      out += withSpaces[i];
+      i += 1;
+      continue;
+    }
+    let end = i;
+    while (
+      end + 2 < withSpaces.length &&
+      withSpaces[end] === "%" &&
+      /^[0-9A-Fa-f]{2}$/.test(withSpaces.slice(end + 1, end + 3))
+    ) {
+      end += 3;
+    }
+    if (end === i) {
+      out += withSpaces[i];
+      i += 1;
+      continue;
+    }
+    let decoded = false;
+    for (let cut = end; cut > i; cut -= 3) {
+      try {
+        out += decodeURIComponent(withSpaces.slice(i, cut));
+        i = cut;
+        decoded = true;
+        break;
+      } catch {
+        // Try a shorter valid prefix so a trailing broken byte does not hide the rest.
+      }
+    }
+    if (!decoded) {
+      out += withSpaces[i];
+      i += 1;
+    }
+  }
+  return out;
+}
+
 export function toggleStreamBranchCollapsed(cardId: string): void {
   const next = new Set(collapsedStreamBranches.value);
   if (next.has(cardId)) next.delete(cardId);
@@ -258,6 +319,7 @@ function expandFoundViaAncestors(parentId: string | undefined): void {
 /** Start or switch digging source (T050). Session-only. Clears card selection so the right panel shows Capture. */
 export function startDigging(cardId: string): void {
   if (!project.value?.cards.some((item) => item.id === cardId)) return;
+  if (diggingCardId.value !== cardId) clearSearchKeyword();
   diggingCardId.value = cardId;
   clearCardSelection();
 }
@@ -636,6 +698,13 @@ function matchesQuery(value: string | undefined, query: string): boolean {
   return Boolean(value?.toLocaleLowerCase("ja").includes(query));
 }
 
+function matchesCardUrl(url: string | undefined, query: string): boolean {
+  if (matchesQuery(url, query)) return true;
+  if (!url) return false;
+  const decoded = decodeUrlForSearch(url);
+  return decoded !== url && matchesQuery(decoded, query);
+}
+
 function cardMatchesTagFocus(
   card: Card,
   tag: string,
@@ -643,15 +712,17 @@ function cardMatchesTagFocus(
 ): boolean {
   const query = tag.toLocaleLowerCase("ja");
   const viaTitle = card.foundVia ? byId.get(card.foundVia)?.title : undefined;
-  return [
-    card.title,
-    card.body,
-    card.url,
-    card.storyWhen,
-    card.storyUntil,
-    ...(card.tags ?? []),
-    viaTitle,
-  ].some((value) => matchesQuery(value, query));
+  return (
+    [
+      card.title,
+      card.body,
+      card.storyWhen,
+      card.storyUntil,
+      ...(card.tags ?? []),
+      viaTitle,
+    ].some((value) => matchesQuery(value, query)) ||
+    matchesCardUrl(card.url, query)
+  );
 }
 
 /** Filters on the card itself. Placement is separate: the board only has placed cards. */
@@ -669,15 +740,17 @@ function matchesAttributeFilter(
   if (!filter.query) return true;
   // Only the source's current title, one hop up: deeper hops flood the log.
   const viaTitle = card.foundVia ? byId.get(card.foundVia)?.title : undefined;
-  return [
-    card.title,
-    card.body,
-    card.url,
-    card.storyWhen,
-    card.storyUntil,
-    ...(card.tags ?? []),
-    viaTitle,
-  ].some((value) => matchesQuery(value, filter.query));
+  return (
+    [
+      card.title,
+      card.body,
+      card.storyWhen,
+      card.storyUntil,
+      ...(card.tags ?? []),
+      viaTitle,
+    ].some((value) => matchesQuery(value, filter.query)) ||
+    matchesCardUrl(card.url, filter.query)
+  );
 }
 
 const logFilter = computed<AttributeFilter>(() => ({
@@ -928,6 +1001,7 @@ async function activateProject(next: Project): Promise<void> {
   boardFilterSync.value = false;
   freshCards.value = { filter: "", ids: new Set() };
   stopDigging();
+  clearSearchKeyword();
   clearAllMediaObjectUrls();
   // Snapshot missing births before open so later edits can rewind text/labels.
   const birthed = withBirthEvents(migrateProjectUi(next));
@@ -1067,7 +1141,9 @@ export async function addCard(
 ): Promise<string | null> {
   const cleanTitle = title.trim();
   if (!cleanTitle) return null;
-  const body = options?.body?.trim() ? options.body.trim() : undefined;
+  const body = appendSearchKeyword(
+    options?.body?.trim() ? options.body.trim() : undefined,
+  );
   const url = options?.url?.trim() ? options.url.trim() : undefined;
   const storyWhen = options?.storyWhen?.trim()
     ? options.storyWhen.trim()
@@ -1145,7 +1221,9 @@ async function createCardWithCompressedImage(
     blob: compressed,
   });
   const title = draft?.title.trim() || "（無題）";
-  const body = draft?.body?.trim() ? draft.body.trim() : undefined;
+  const body = appendSearchKeyword(
+    draft?.body?.trim() ? draft.body.trim() : undefined,
+  );
   const url = draft?.url?.trim() ? draft.url.trim() : undefined;
   const storyWhen = draft?.storyWhen?.trim()
     ? draft.storyWhen.trim()
