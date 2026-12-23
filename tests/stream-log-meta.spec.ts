@@ -397,6 +397,24 @@ async function withDesktop(
   });
 }
 
+async function evaluateWhileResponsive<T>(
+  page: Page,
+  fn: () => T | Promise<T>,
+  ms = 2000,
+): Promise<T | "timeout"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      page.evaluate(fn),
+      new Promise<"timeout">((resolve) => {
+        timer = setTimeout(() => resolve("timeout"), ms);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 test("740x360: sticky trail does not cover the selected card actions", async ({
   browser,
 }) => {
@@ -459,6 +477,29 @@ for (const screen of [
     });
   });
 }
+
+test("740x360: selecting a placed card from the log does not freeze the page", async ({
+  browser,
+}) => {
+  await withPhone(browser, { width: 740, height: 360 }, async (page) => {
+    const row = page.locator('[data-testid="stream-card"][data-card-id="a"]');
+    await row.scrollIntoViewIfNeeded();
+    await row.locator(".stream-card__main").tap();
+    await expect(row).toHaveClass(/is-selected/);
+    const responsive = await evaluateWhileResponsive(
+      page,
+      () =>
+        document
+          .querySelector('[data-testid="board-focus"]')
+          ?.getAttribute("data-testid") ?? null,
+    );
+    expect(responsive).toBe("board-focus");
+    await page.getByTestId("side-open").tap();
+    await expect(page.getByTestId("side-close")).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    await expectSelectedRowFits(page, "a", "Day1 08:30–13:00");
+  });
+});
 
 test("1400x900: PC selected log card keeps the one-line layout", async ({
   browser,
