@@ -543,10 +543,10 @@
     background: var(--ok);
   }
   .save-status.is-saving::before {
-    color: var(--warn);
+    background: var(--warn);
   }
   .save-status.is-error::before {
-    color: var(--danger);
+    background: var(--danger);
   }
 
   .install-tip {
