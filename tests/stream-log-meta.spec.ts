@@ -118,6 +118,12 @@ async function selectCardInLog(page: Page, cardId: string) {
 type RowInfo = {
   viewportWidth: number;
   viewportHeight: number;
+  panel: {
+    left: number;
+    right: number;
+    top: number;
+    bottom: number;
+  };
   row: {
     left: number;
     right: number;
@@ -161,7 +167,8 @@ async function inspectSelectedRow(
       `[data-testid="stream-card"][data-card-id="${id}"]`,
     );
     const row = card?.querySelector(".stream-card__meta-row");
-    if (!row) throw new Error("selected meta row is missing");
+    const panel = document.querySelector(".side-panel");
+    if (!row || !panel) throw new Error("selected meta row is missing");
     const rect = (el: Element) => {
       const r = el.getBoundingClientRect();
       return {
@@ -227,6 +234,7 @@ async function inspectSelectedRow(
     return {
       viewportWidth: window.innerWidth,
       viewportHeight: window.innerHeight,
+      panel: rect(panel),
       row: {
         left: rowRect.left,
         right: rowRect.right,
@@ -246,22 +254,31 @@ async function expectSelectedRowFits(
   page: Page,
   cardId: string,
   expectedStory: string | null,
+  minControlSize = 32,
 ) {
   const info = await inspectSelectedRow(page, cardId);
   expect(info.row.scrollWidth).toBeLessThanOrEqual(info.row.clientWidth + 1);
   expect(info.controls.length).toBeGreaterThan(0);
   for (const control of info.controls) {
-    expect(
-      control.width,
-      `${control.testId ?? control.label} width`,
-    ).toBeGreaterThanOrEqual(32);
-    expect(
-      control.height,
-      `${control.testId ?? control.label} height`,
-    ).toBeGreaterThanOrEqual(32);
+    if (minControlSize > 0) {
+      expect(
+        control.width,
+        `${control.testId ?? control.label} width`,
+      ).toBeGreaterThanOrEqual(minControlSize);
+      expect(
+        control.height,
+        `${control.testId ?? control.label} height`,
+      ).toBeGreaterThanOrEqual(minControlSize);
+    }
     expect(control.left, `${control.testId} left`).toBeGreaterThanOrEqual(0);
     expect(control.right, `${control.testId} right`).toBeLessThanOrEqual(
       info.viewportWidth + 1,
+    );
+    expect(control.left, `${control.testId} panel left`).toBeGreaterThanOrEqual(
+      info.panel.left - 1,
+    );
+    expect(control.right, `${control.testId} panel right`).toBeLessThanOrEqual(
+      info.panel.right + 1,
     );
     expect(control.top, `${control.testId} top`).toBeGreaterThanOrEqual(0);
     expect(control.bottom, `${control.testId} bottom`).toBeLessThanOrEqual(
@@ -275,6 +292,12 @@ async function expectSelectedRowFits(
     expect(text.left, `${text.cls} left`).toBeGreaterThanOrEqual(0);
     expect(text.right, `${text.cls} right`).toBeLessThanOrEqual(
       info.viewportWidth + 1,
+    );
+    expect(text.left, `${text.cls} panel left`).toBeGreaterThanOrEqual(
+      info.panel.left - 1,
+    );
+    expect(text.right, `${text.cls} panel right`).toBeLessThanOrEqual(
+      info.panel.right + 1,
     );
     expect(text.top, `${text.cls} top`).toBeGreaterThanOrEqual(0);
     expect(text.bottom, `${text.cls} bottom`).toBeLessThanOrEqual(
@@ -353,6 +376,43 @@ for (const screen of [
           '[data-testid="stream-card"][data-card-id="c"] [data-testid="stream-clear-found-via"]',
         ),
       ).toBeVisible();
+    });
+  });
+}
+
+async function withDesktop(
+  browser: Browser,
+  viewport: { width: number; height: number },
+  run: (page: Page) => Promise<void>,
+) {
+  await withServer(async (origin) => {
+    const context = await browser.newContext({ viewport });
+    const page = await context.newPage();
+    try {
+      await seedProject(page, origin);
+      await run(page);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+for (const screen of [
+  { name: "801x600", width: 801, height: 600 },
+  { name: "1400x900", width: 1400, height: 900 },
+] as const) {
+  test(`${screen.name}: rail selected log card keeps delete visible and pressable`, async ({
+    browser,
+  }) => {
+    await withDesktop(browser, screen, async (page) => {
+      for (const [cardId, story] of [
+        ["a", "Day1 08:30–13:00"],
+        ["b", null],
+        ["c", "Day1 09:00–10:00"],
+      ] as const) {
+        await selectCardInLog(page, cardId);
+        await expectSelectedRowFits(page, cardId, story, 0);
+      }
     });
   });
 }

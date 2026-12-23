@@ -1273,6 +1273,7 @@
     min-height: 0;
     overflow: hidden;
     background: var(--bg);
+    container-type: inline-size;
     transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .workspace--board.is-side-rail .side-panel {
@@ -4470,6 +4471,26 @@
  * 既存コンポーネントの寸法を小画面・タッチ向けに上書きするだけに使う。
  */
 @layer mobile {
+  /* 発見ログのパネルが狭いときは、選択したカードの操作と作中時間を折り返して収める */
+  @container (max-width: 640px) {
+    .stream-card__meta-row {
+      flex-wrap: wrap;
+      row-gap: var(--space-1);
+    }
+    .stream-card__story-when {
+      flex: 0 0 auto;
+      max-width: 100%;
+    }
+    .stream-card__meta-tools {
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin-left: auto;
+      max-width: 100%;
+      row-gap: var(--space-1);
+    }
+  }
+
   /* タッチ: 操作要素は 44px 以上 */
   @media (pointer: coarse) {
     button,
@@ -4530,23 +4551,6 @@
     html,
     body {
       overflow-x: hidden;
-    }
-    /* 選択したカードの操作と作中時間は、狭い幅では折り返して収める */
-    .stream-card__meta-row {
-      flex-wrap: wrap;
-      row-gap: var(--space-1);
-    }
-    .stream-card__story-when {
-      flex: 0 0 auto;
-      max-width: 100%;
-    }
-    .stream-card__meta-tools {
-      flex: 0 1 auto;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-      margin-left: auto;
-      max-width: 100%;
-      row-gap: var(--space-1);
     }
     /* ボード横の発見ログは、親の残り高さの中でスクロールする */
     .side-panel .stream {
