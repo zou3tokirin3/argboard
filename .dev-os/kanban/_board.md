@@ -54,7 +54,8 @@ dropped → backlog（人間のみ・復活）
 - マイルストーン境界、デザイン、公開URL、ドッグフードは `gate: human` とする
 - review中に追加実装が必要になった場合、必ず理由を記録して rework → doing を経る
 - merge後にbranch/worktreeを片付けてからdoneへ進める
-- `ui/release.ts` の `APP_RELEASE` を +1 し、`APP_PREVIEW` を空にする（preview 中のみ非空）
+- `ui/release.ts` の `APP_RELEASE` を次の番号へ進め、`APP_PREVIEW` を空にする（preview 中のみ非空）
+- 版番号は `0.99` の次を `0.100`、その次を `0.101` と進める（`1.00` にしない）
 
 ## カード命名
 
