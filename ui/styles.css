@@ -4531,6 +4531,23 @@
     body {
       overflow-x: hidden;
     }
+    /* 選択したカードの操作と作中時間は、狭い幅では折り返して収める */
+    .stream-card__meta-row {
+      flex-wrap: wrap;
+      row-gap: var(--space-1);
+    }
+    .stream-card__story-when {
+      flex: 0 0 auto;
+      max-width: 100%;
+    }
+    .stream-card__meta-tools {
+      flex: 0 1 auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      margin-left: auto;
+      max-width: 100%;
+      row-gap: var(--space-1);
+    }
     /* ボード横の発見ログは、親の残り高さの中でスクロールする */
     .side-panel .stream {
       min-height: 0;
