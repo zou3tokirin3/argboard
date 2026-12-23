@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
+import { Maximize2Icon } from "./icons.tsx";
 import { openImageOverlay } from "./state.ts";
 import { useMediaUrl } from "./use-media-url.ts";
 
-/** "⤢" entry on the stream thumb (T064). */
+/** Enlarge entry on the stream thumb (T064). */
 export function ImageEnlargeButton(props: {
   cardId: string;
   className: string;
@@ -21,7 +22,7 @@ export function ImageEnlargeButton(props: {
         openImageOverlay(props.cardId);
       }}
     >
-      <span aria-hidden="true">⤢</span>
+      <Maximize2Icon />
     </button>
   );
 }

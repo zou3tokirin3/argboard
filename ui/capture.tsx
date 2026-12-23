@@ -6,6 +6,7 @@ import { parseCaptureLine } from "./capture-notation.ts";
 import { imageBlobFromDataTransfer } from "./clipboard-image.ts";
 import { useCompactChromeHints } from "./compact-chrome.ts";
 import { DigShovelIcon, DigStopButton } from "./digging-controls.tsx";
+import { CornerDownLeftIcon, PlusIcon, SquareDashedIcon } from "./icons.tsx";
 import type { PreviewSurface } from "./image-preview-height.ts";
 import {
   clampPreviewHeight,
@@ -402,19 +403,7 @@ function CaptureIntentToggle(props: {
         disabled={disabled}
         onClick={() => props.onChange("thought")}
       >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect
-            x="3.5"
-            y="3.5"
-            width="9"
-            height="9"
-            rx="2"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-dasharray="2.5 2"
-          />
-        </svg>
+        <SquareDashedIcon />
       </button>
     </div>
   );
@@ -762,7 +751,7 @@ export function Capture(props: { wide?: boolean }) {
         <>
           <form class="capture" onSubmit={submit}>
             <span class="capture__plus" aria-hidden="true">
-              ＋
+              <PlusIcon />
             </span>
             <input
               ref={input}
@@ -848,11 +837,19 @@ export function Capture(props: { wide?: boolean }) {
           ) : (
             <>
               {t("capture.hint.staging.start")}
-              <kbd>⌘/Ctrl+↵</kbd>
+              <kbd>
+                ⌘/Ctrl+
+                <CornerDownLeftIcon />
+              </kbd>
               {t("capture.hint.staging.title")}
-              <kbd>↵</kbd>
+              <kbd>
+                <CornerDownLeftIcon />
+              </kbd>
               {t("capture.hint.staging.submit")}
-              <kbd>Shift+↵</kbd>
+              <kbd>
+                Shift+
+                <CornerDownLeftIcon />
+              </kbd>
               {t("capture.hint.staging.newline")}
               <kbd>Esc</kbd>
               {t("capture.hint.staging.cancel")}
@@ -864,7 +861,9 @@ export function Capture(props: { wide?: boolean }) {
               {t("capture.hint.reference.start")}
               <strong>{t("capture.intent.dig.label")}</strong>／
               <strong>{t("capture.intent.thought.label")}</strong>
-              {t("capture.hint.reference.compactEnd")}
+              {t("capture.hint.reference.compactSwitch")}
+              <CornerDownLeftIcon />
+              {t("capture.hint.reference.compactCard")}
             </>
           ) : (
             <>
@@ -872,14 +871,19 @@ export function Capture(props: { wide?: boolean }) {
               <strong>{t("capture.intent.dig.label")}</strong>／
               <strong>{t("capture.intent.thought.label")}</strong>
               {t("capture.hint.reference.switch")}
-              <kbd>↵</kbd>
+              <kbd>
+                <CornerDownLeftIcon />
+              </kbd>
               {t("capture.hint.reference.submit")}
               <kbd>Esc</kbd>
               {t("capture.hint.reference.close")}
             </>
           )
         ) : (
-          t("capture.hint.default")
+          <>
+            <CornerDownLeftIcon />
+            {t("capture.hint.default")}
+          </>
         )}
       </p>
     </div>

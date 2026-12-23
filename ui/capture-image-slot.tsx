@@ -3,6 +3,7 @@ import { t } from "../src/i18n/index.ts";
 import { readCaptureDraft } from "./capture-draft.ts";
 import { parseCaptureLine } from "./capture-notation.ts";
 import { imageBlobFromClipboard } from "./clipboard-image.ts";
+import { ImageIcon } from "./icons.tsx";
 import { pasteExploreImage } from "./state.ts";
 
 export function withStoryFields(
@@ -97,7 +98,7 @@ export function CaptureImageSlot(props: {
         onPaste={onPaste}
         onChange={onFileChange}
       />
-      <span aria-hidden="true">🖼</span>
+      <ImageIcon />
     </label>
   );
 }
