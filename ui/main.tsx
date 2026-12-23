@@ -534,7 +534,7 @@ function Workspace() {
       void pasteExploreImage(blob, draft ?? undefined);
     }
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       const captureActive =
         captureFloatOpen.value ||
         panelPhase.value === "wide" ||

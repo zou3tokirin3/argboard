@@ -172,6 +172,98 @@ test("screenshot cards also receive the keyword line", async ({ page }) => {
   }
 });
 
+test("Escape while editing the keyword keeps a staged screenshot", async ({
+  page,
+}) => {
+  const server = await openApp(page, { width: 1400, height: 900 });
+  try {
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await page.getByTestId("capture-image-slot").setInputFiles({
+      name: "shot.png",
+      mimeType: "image/png",
+      buffer: png,
+    });
+    await expect(page.getByTestId("capture-image-staging")).toBeVisible();
+    await page.getByTestId("capture-keyword-btn").click();
+    await page.getByTestId("capture-keyword-input").fill("星見 廃墟");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("capture-keyword-edit")).toHaveCount(0);
+    await expect(page.getByTestId("capture-keyword-bar")).toHaveCount(0);
+    await expect(page.getByTestId("capture-image-staging")).toBeVisible();
+
+    await page.getByTestId("capture-image-staging-title").fill("現場写真");
+    await page.getByTestId("capture-image-staging-submit").click();
+    await expect(page.getByTestId("inspector-title")).toHaveValue("現場写真");
+    await expect(page.getByTestId("inspector-body")).toHaveValue("");
+  } finally {
+    server.kill();
+  }
+});
+
+test("composition Enter and Escape do not close the keyword editor", async ({
+  page,
+}) => {
+  const server = await openApp(page, { width: 1400, height: 900 });
+  try {
+    await page.getByTestId("capture-keyword-btn").click();
+    const input = page.getByTestId("capture-keyword-input");
+    await input.fill("星見 廃墟");
+    await input.dispatchEvent("compositionstart", { data: "ほし" });
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("capture-keyword-edit")).toBeVisible();
+    await expect(page.getByTestId("capture-keyword-bar")).toHaveCount(0);
+
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("capture-keyword-edit")).toBeVisible();
+    await expect(input).toHaveValue("星見 廃墟");
+
+    await input.dispatchEvent("compositionend", { data: "星見 廃墟" });
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("capture-keyword-bar")).toContainText(
+      "星見 廃墟",
+    );
+    await expect(page.getByTestId("capture-keyword-edit")).toHaveCount(0);
+  } finally {
+    server.kill();
+  }
+});
+
+test("switching cases closes an uncommitted keyword edit", async ({
+  page,
+}) => {
+  const server = await openApp(page, { width: 1400, height: 900 });
+  try {
+    await page.getByTestId("capture-keyword-btn").click();
+    await page.getByTestId("capture-keyword-input").fill("下書きキーワード");
+    await page.evaluate(async () => {
+      const api = (
+        window as unknown as {
+          __argboardTest?: { createProject: () => Promise<unknown> };
+        }
+      ).__argboardTest;
+      await api?.createProject();
+    });
+    await expect(page.getByTestId("capture-keyword-edit")).toHaveCount(0);
+    await expect(page.getByTestId("capture-keyword-bar")).toHaveCount(0);
+
+    await page.getByTestId("capture-keyword-btn").click();
+    await expect(page.getByTestId("capture-keyword-input")).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("capture-input").fill("別ケースのカード");
+    await page.getByTestId("capture-input").press("Enter");
+    await page
+      .getByTestId("stream-card")
+      .filter({ hasText: "別ケースのカード" })
+      .click();
+    await expect(page.getByTestId("inspector-body")).toHaveValue("");
+  } finally {
+    server.kill();
+  }
+});
+
 for (const size of [
   { width: 1400, height: 900, name: "pc-1400x900" },
   { width: 412, height: 839, name: "phone-412x839" },
@@ -200,6 +292,10 @@ for (const size of [
       await expect(key).toBeVisible();
       const box = await key.boundingBox();
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(32);
+      const block = await page.locator(".capture-block").boundingBox();
+      expect((block?.y ?? 0) + (block?.height ?? 0)).toBeLessThanOrEqual(
+        size.height + 0.5,
+      );
       fs.mkdirSync(shotDir, { recursive: true });
       await page.screenshot({
         path: path.join(shotDir, `${size.name}.png`),

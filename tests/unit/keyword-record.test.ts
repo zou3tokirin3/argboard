@@ -49,6 +49,19 @@ test("decodeUrlForSearch restores Japanese and treats plus as space", () => {
   );
 });
 
+test("decodeUrlForSearch stays fast on long broken escape runs", () => {
+  const broken = `https://example.com/${"%E6".repeat(5000)}`;
+  const started = performance.now();
+  const decoded = state.decodeUrlForSearch(broken);
+  const elapsed = performance.now() - started;
+  assert.equal(decoded, broken);
+  assert.ok(elapsed < 1000, `decode took ${elapsed}ms`);
+  assert.equal(
+    state.decodeUrlForSearch("https://example.com/%E6%98%9F%FF%E8%A6%8B"),
+    "https://example.com/星%FF見",
+  );
+});
+
 test("search matches a decoded card URL without changing the saved URL", async () => {
   await withProject("url-search", async () => {
     const encoded =
@@ -88,6 +101,17 @@ test("active keyword is written into new card bodies", async () => {
   });
 });
 
+test("keyword line keeps new card bodies within the 20,000-char server limit", async () => {
+  await withProject("keyword-body-limit", async () => {
+    const keyword = "あ".repeat(200);
+    state.setSearchKeyword(keyword);
+    await state.addCard("長い本文", { body: "x".repeat(19990) });
+    const body = cardByTitle("長い本文").body!;
+    assert.equal(body.length, 20000);
+    assert.ok(body.endsWith(`\n検索: ${keyword}`));
+  });
+});
+
 test("starting to dig from a card clears the keyword; stopping does not", async () => {
   await withProject("keyword-dig", async () => {
     const parentId = await state.addCard("観測所");
@@ -107,7 +131,7 @@ test("starting to dig from a card clears the keyword; stopping does not", async 
   });
 });
 
-test("switching cases clears the session keyword", async () => {
+test("switching cases clears the session keyword and closes its editor", async () => {
   const first = createEmptyProject("case-a");
   const second = createEmptyProject("case-b");
   const saved = new Map([
@@ -123,8 +147,11 @@ test("switching cases clears the session keyword", async () => {
   });
   try {
     await state.switchProject(first.id);
-    state.setSearchKeyword("星見 廃墟");
+    state.keywordEditing.value = true;
     await state.switchProject(second.id);
+    assert.equal(state.keywordEditing.value, false);
+    state.setSearchKeyword("星見 廃墟");
+    await state.switchProject(first.id);
     assert.equal(state.searchKeyword.value, null);
     await state.addCard("別ケース");
     assert.equal(cardByTitle("別ケース").body, undefined);

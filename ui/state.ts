@@ -149,7 +149,11 @@ export const collapsedStreamBranches = signal<ReadonlySet<string>>(new Set());
 export const diggingCardId = signal<string | null>(null);
 /** Session-only search term written into new card bodies. Not persisted. */
 export const searchKeyword = signal<string | null>(null);
+/** Session-only: the keyword input is open. Not persisted. */
+export const keywordEditing = signal(false);
 const SEARCH_KEYWORD_MAX = 200;
+/** Keep in sync with src/room-protocol.ts str(…, 20000). */
+const CARD_BODY_MAX = 20000;
 
 /** While viewing a reference image: dig = finding, thought = 考察. Both keep foundVia. */
 export type ImageReferenceCaptureMode = "dig" | "thought";
@@ -228,59 +232,101 @@ export function stopDigging(): void {
 export function setSearchKeyword(raw: string): void {
   const clean = raw.trim().slice(0, SEARCH_KEYWORD_MAX);
   searchKeyword.value = clean || null;
+  keywordEditing.value = false;
 }
 
 export function clearSearchKeyword(): void {
   searchKeyword.value = null;
+  keywordEditing.value = false;
 }
 
 function appendSearchKeyword(body: string | undefined): string | undefined {
   const query = searchKeyword.value;
   if (!query) return body;
   const line = t("capture.keyword.bodyLine", { query });
-  return body ? `${body}\n${line}` : line;
+  if (!body)
+    return line.length <= CARD_BODY_MAX ? line : line.slice(0, CARD_BODY_MAX);
+  const full = `${body}\n${line}`;
+  if (full.length <= CARD_BODY_MAX) return full;
+  // The shared room rejects card bodies over 20,000 chars; keep the keyword
+  // line and trim only the old body tail when adding it would overflow.
+  const suffix = `\n${line}`;
+  const room = CARD_BODY_MAX - suffix.length;
+  if (room <= 0) return line.slice(0, CARD_BODY_MAX);
+  return `${body.slice(0, room).trimEnd()}${suffix}`;
+}
+
+const URL_DECODE_CACHE_MAX = 512;
+const urlDecodeCache = new Map<string, string>();
+
+function hexValue(code: number): number {
+  if (code >= 48 && code <= 57) return code - 48;
+  if (code >= 65 && code <= 70) return code - 55;
+  if (code >= 97 && code <= 102) return code - 87;
+  return -1;
+}
+
+function percentByte(text: string, at: number): number | null {
+  if (text.charCodeAt(at) !== 37) return null;
+  const hi = hexValue(text.charCodeAt(at + 1));
+  const lo = hexValue(text.charCodeAt(at + 2));
+  if (hi < 0 || lo < 0) return null;
+  return hi * 16 + lo;
+}
+
+function decodeUrlLinear(url: string): string {
+  const withSpaces = url.replace(/\+/g, " ");
+  const out: string[] = [];
+  let i = 0;
+  while (i < withSpaces.length) {
+    if (withSpaces[i] !== "%") {
+      out.push(withSpaces[i]!);
+      i += 1;
+      continue;
+    }
+    const first = percentByte(withSpaces, i);
+    if (first === null) {
+      out.push("%");
+      i += 1;
+      continue;
+    }
+    let length = 0;
+    if (first < 0x80) length = 1;
+    else if (first >= 0xc2 && first <= 0xdf) length = 2;
+    else if (first >= 0xe0 && first <= 0xef) length = 3;
+    else if (first >= 0xf0 && first <= 0xf4) length = 4;
+    let valid = length > 0;
+    for (let k = 1; valid && k < length; k++) {
+      const next = percentByte(withSpaces, i + k * 3);
+      valid = next !== null && (next & 0xc0) === 0x80;
+    }
+    if (valid) {
+      try {
+        out.push(decodeURIComponent(withSpaces.slice(i, i + length * 3)));
+        i += length * 3;
+        continue;
+      } catch {
+        // Overlong, surrogate, or otherwise invalid UTF-8: keep the escape.
+      }
+    }
+    // Keep the broken escape as-is and continue in linear time.
+    out.push(withSpaces.slice(i, i + 3));
+    i += 3;
+  }
+  return out.join("");
 }
 
 /** Decode a card URL for search. `+` becomes a space. Broken escapes stay as-is. */
 export function decodeUrlForSearch(url: string): string {
-  const withSpaces = url.replace(/\+/g, " ");
-  let out = "";
-  for (let i = 0; i < withSpaces.length; ) {
-    if (withSpaces[i] !== "%") {
-      out += withSpaces[i];
-      i += 1;
-      continue;
-    }
-    let end = i;
-    while (
-      end + 2 < withSpaces.length &&
-      withSpaces[end] === "%" &&
-      /^[0-9A-Fa-f]{2}$/.test(withSpaces.slice(end + 1, end + 3))
-    ) {
-      end += 3;
-    }
-    if (end === i) {
-      out += withSpaces[i];
-      i += 1;
-      continue;
-    }
-    let decoded = false;
-    for (let cut = end; cut > i; cut -= 3) {
-      try {
-        out += decodeURIComponent(withSpaces.slice(i, cut));
-        i = cut;
-        decoded = true;
-        break;
-      } catch {
-        // Try a shorter valid prefix so a trailing broken byte does not hide the rest.
-      }
-    }
-    if (!decoded) {
-      out += withSpaces[i];
-      i += 1;
-    }
+  const cached = urlDecodeCache.get(url);
+  if (cached !== undefined) return cached;
+  const decoded = decodeUrlLinear(url);
+  if (urlDecodeCache.size >= URL_DECODE_CACHE_MAX) {
+    const oldest = urlDecodeCache.keys().next().value;
+    if (oldest !== undefined) urlDecodeCache.delete(oldest);
   }
-  return out;
+  urlDecodeCache.set(url, decoded);
+  return decoded;
 }
 
 export function toggleStreamBranchCollapsed(cardId: string): void {
@@ -1215,15 +1261,15 @@ async function createCardWithCompressedImage(
   if (!current) return null;
   const mediaId = crypto.randomUUID();
   const cardId = crypto.randomUUID();
+  const title = draft?.title.trim() || "（無題）";
+  const body = appendSearchKeyword(
+    draft?.body?.trim() ? draft.body.trim() : undefined,
+  );
   await store.putMedia({
     id: mediaId,
     projectId: current.id,
     blob: compressed,
   });
-  const title = draft?.title.trim() || "（無題）";
-  const body = appendSearchKeyword(
-    draft?.body?.trim() ? draft.body.trim() : undefined,
-  );
   const url = draft?.url?.trim() ? draft.url.trim() : undefined;
   const storyWhen = draft?.storyWhen?.trim()
     ? draft.storyWhen.trim()

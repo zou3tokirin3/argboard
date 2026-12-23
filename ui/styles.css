@@ -4711,6 +4711,9 @@
     .icon-tip__bubble {
       max-width: min(220px, calc(100vw - 24px));
     }
+    .capture__keyword-tip .icon-tip__bubble {
+      display: none;
+    }
     .inspector,
     .lane-panel,
     .right-panel-b,
@@ -4888,6 +4891,18 @@
 
   /* 低い横向きでも P2 のまま、ボードの下に1行の記録欄を置く */
   @media (max-width: 800px) and (max-height: 500px) {
+    .right-panel-b .capture-block {
+      margin: 2px auto;
+    }
+    .right-panel-b .capture__keyword {
+      min-height: 36px;
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+    .right-panel-b .capture__digging {
+      padding-top: var(--space-1);
+      padding-bottom: var(--space-1);
+    }
     .phone-inspector {
       height: 164px;
       max-height: 164px;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
 import { readCaptureDraft } from "./capture-draft.ts";
 import { CaptureImageSlot, withStoryFields } from "./capture-image-slot.tsx";
@@ -35,6 +35,7 @@ import {
   type ImageReferenceCaptureMode,
   imageReferenceCaptureMode,
   isReplaying,
+  keywordEditing,
   pasteExploreImage,
   patchExploreImageDraft,
   project,
@@ -194,7 +195,7 @@ function CaptureKeywordButton(props: {
 }) {
   const label = t("capture.keyword.start");
   return (
-    <IconTip align="end" label={label}>
+    <IconTip align="end" label={label} class="capture__keyword-tip">
       <button
         type="button"
         class={`capture__keyword-btn${props.active ? " is-on" : ""}`}
@@ -223,8 +224,9 @@ function CaptureKeywordChrome(props: {
   const inputRef = useRef<HTMLInputElement>(null);
   const composingRef = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!props.editing) return;
+    composingRef.current = false;
     const el = inputRef.current;
     if (!el) return;
     el.value = keyword ?? "";
@@ -255,14 +257,22 @@ function CaptureKeywordChrome(props: {
           autocomplete="off"
           maxLength={200}
           disabled={props.disabled}
-          onCompositionStart={() => {
-            composingRef.current = true;
-          }}
-          onCompositionEnd={() => {
+          onFocus={() => {
             composingRef.current = false;
           }}
+          // Preact preserves casing when the DOM lacks an oncomposition* property.
+          {...{
+            oncompositionstart: () => {
+              composingRef.current = true;
+            },
+            oncompositionend: () => {
+              composingRef.current = false;
+            },
+          }}
           onKeyDown={(event) => {
+            event.stopPropagation();
             if (event.key === "Escape") {
+              if (event.isComposing || composingRef.current) return;
               event.preventDefault();
               props.onCancelEdit();
               return;
@@ -722,7 +732,6 @@ export function Capture(props: { wide?: boolean }) {
   const [history, setHistory] = useState(readHistory);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
-  const [keywordEditing, setKeywordEditing] = useState(false);
   const draftRef = useRef("");
 
   // Pre-fill input with parent title prefix when digging starts or switches card.
@@ -882,25 +891,26 @@ export function Capture(props: { wide?: boolean }) {
         staging ? " capture-block--staging" : ""
       }${inCompose ? " capture-block--compose" : ""}${
         digging ? " capture-block--digging" : ""
-      }${searchKeyword.value || keywordEditing ? " capture-block--keyword" : ""}`}
+      }${searchKeyword.value || keywordEditing.value ? " capture-block--keyword" : ""}`}
       onDragOver={wide ? onImageDragOver : undefined}
       onDrop={wide ? onImageDrop : undefined}
     >
       {inCompose ? <ExploreImageReference wide={wide} /> : null}
       {!staging && digging ? <CaptureDiggingBar /> : null}
       <CaptureKeywordChrome
-        editing={keywordEditing}
+        editing={keywordEditing.value}
         disabled={replaying}
         showIdleButton={Boolean(staging)}
-        onStartEdit={() => setKeywordEditing(true)}
+        onStartEdit={() => {
+          keywordEditing.value = true;
+        }}
         onCancelEdit={() => {
-          setKeywordEditing(false);
+          keywordEditing.value = false;
           input.current?.focus();
         }}
         onCommit={(query) => {
           if (!query.trim()) return;
           setSearchKeyword(query);
-          setKeywordEditing(false);
           input.current?.focus();
         }}
       />
@@ -978,9 +988,11 @@ export function Capture(props: { wide?: boolean }) {
                   />
                 ) : null}
                 <CaptureKeywordButton
-                  active={Boolean(searchKeyword.value) || keywordEditing}
+                  active={Boolean(searchKeyword.value) || keywordEditing.value}
                   disabled={replaying}
-                  onClick={() => setKeywordEditing(true)}
+                  onClick={() => {
+                    keywordEditing.value = true;
+                  }}
                 />
               </div>
             </div>
