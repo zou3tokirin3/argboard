@@ -7,6 +7,19 @@ import { Capture } from "./capture.tsx";
 import { readCaptureDraft } from "./capture-draft.ts";
 import { imageBlobFromClipboard } from "./clipboard-image.ts";
 import { getPersistenceRequestCount } from "./db.ts";
+import {
+  ChevronDownIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  CloudIcon,
+  HouseIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+  PanelRightCloseIcon,
+  PanelRightOpenIcon,
+  PlusIcon,
+  XIcon,
+} from "./icons.tsx";
 import { Inspector } from "./inspector.tsx";
 import { LaneWorkspace } from "./lane-view.tsx";
 import { isNarrowScreen, useNarrowScreen } from "./narrow-screen.ts";
@@ -210,7 +223,7 @@ function ShareBadge() {
       aria-label={tip}
       data-testid="share-badge"
     >
-      {shared ? "☁️" : "🏠"}
+      {shared ? <CloudIcon /> : <HouseIcon />}
     </span>
   );
 }
@@ -358,7 +371,7 @@ function TopBar() {
             <span class="project-menu__name">
               {projectName.value.trim() || t("main.project.label")}
             </span>
-            <span aria-hidden="true">▾</span>
+            <ChevronDownIcon />
           </button>
           {projectMenuOpen ? (
             <div
@@ -589,7 +602,7 @@ function Workspace() {
             title={wide ? t("main.stream.narrow") : t("main.stream.widen")}
             onClick={() => void setPanelPhase(wide ? "rail" : "wide")}
           >
-            <span aria-hidden="true">{wide ? "«" : "»"}</span>
+            {wide ? <ChevronsLeftIcon /> : <ChevronsRightIcon />}
           </button>
         ) : null}
         <button
@@ -602,7 +615,7 @@ function Workspace() {
           title={open ? t("main.stream.close") : t("main.stream.open")}
           onClick={() => void setPanelPhase(open ? "closed" : "rail")}
         >
-          <span aria-hidden="true">{open ? "<" : ">"}</span>
+          {open ? <PanelLeftCloseIcon /> : <PanelLeftOpenIcon />}
         </button>
         {UI_VARIANT === "a" ? <CaptureChromeTrigger /> : null}
       </div>
@@ -637,6 +650,7 @@ function CaptureChromeTrigger() {
       class={`side-capture-btn${open ? " is-open" : ""}`}
       data-testid="capture-chrome-toggle"
       aria-label={open ? t("main.capture.close") : t("main.capture.add")}
+      title={open ? t("main.capture.close") : t("main.capture.add")}
       aria-expanded={open}
       onClick={() => {
         captureFloatOpen.value = !open;
@@ -650,7 +664,7 @@ function CaptureChromeTrigger() {
         }
       }}
     >
-      <span aria-hidden="true">{open ? "×" : "＋"}</span>
+      {open ? <XIcon /> : <PlusIcon />}
     </button>
   );
 }
@@ -753,7 +767,7 @@ function RightPanelB() {
             if (!next) pendingCardDeleteIds.value = [];
           }}
         >
-          {isOpen ? "»" : "«"}
+          {isOpen ? <PanelRightCloseIcon /> : <PanelRightOpenIcon />}
         </button>
       )}
       {isOpen && (!narrow || !phoneInspectorShown) ? (
@@ -768,6 +782,7 @@ function RightPanelB() {
                   clearCardSelection();
                 }}
               >
+                <PlusIcon />
                 {t("main.capture.new")}
               </button>
               <Inspector />
@@ -789,6 +804,7 @@ function RightPanelB() {
               clearCardSelection();
             }}
           >
+            <PlusIcon />
             {t("main.capture.new")}
           </button>
           <Inspector />
@@ -819,6 +835,7 @@ function RightPanelC() {
             rightPanelTab.value = "new";
           }}
         >
+          <PlusIcon />
           {t("main.capture.new")}
         </button>
         <button
@@ -858,6 +875,7 @@ function CaptureModal() {
         class="capture-modal-fab"
         data-testid="capture-modal-fab"
         aria-label={t("main.capture.add")}
+        title={t("main.capture.add")}
         onClick={() => {
           captureModalOpen.value = true;
           requestAnimationFrame(() => {
@@ -868,7 +886,7 @@ function CaptureModal() {
           });
         }}
       >
-        ＋
+        <PlusIcon />
       </button>
       {open ? (
         <div
@@ -887,11 +905,12 @@ function CaptureModal() {
               type="button"
               class="capture-modal__close"
               aria-label={t("capture.close.label")}
+              title={t("capture.close.label")}
               onClick={() => {
                 captureModalOpen.value = false;
               }}
             >
-              ×
+              <XIcon />
             </button>
             <Capture wide={true} />
           </div>
@@ -927,6 +946,7 @@ function _CaptureFloat() {
         class="capture-float__toggle"
         data-testid="capture-float-toggle"
         aria-label={open ? t("main.capture.close") : t("main.capture.add")}
+        title={open ? t("main.capture.close") : t("main.capture.add")}
         aria-expanded={open}
         onClick={() => {
           captureFloatOpen.value = !open;
@@ -940,7 +960,7 @@ function _CaptureFloat() {
           }
         }}
       >
-        <span aria-hidden="true">{open ? "×" : "＋"}</span>
+        {open ? <XIcon /> : <PlusIcon />}
       </button>
       {open ? (
         <div class="capture-float__body">

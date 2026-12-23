@@ -1,4 +1,11 @@
 import { t } from "../src/i18n/index.ts";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  MinusIcon,
+  PlusIcon,
+  XIcon,
+} from "./icons.tsx";
 import { laneMemberCards } from "./project.ts";
 import {
   clearLaneView,
@@ -57,27 +64,30 @@ export function LaneWorkspace() {
               data-testid="story-chrono-shrink"
               disabled={hops <= 1}
               aria-label={t("stream.focus.shrink.label")}
+              title={t("stream.focus.shrink.tip")}
               onClick={() => shrinkStoryHops()}
             >
-              −
+              <MinusIcon />
             </button>
             <button
               type="button"
               class="lane-panel__hop"
               data-testid="story-chrono-expand"
               aria-label={t("stream.focus.expand.label")}
+              title={t("stream.focus.expand.tip")}
               onClick={() => expandStoryHops()}
             >
-              ＋
+              <PlusIcon />
             </button>
             <button
               type="button"
               class="lane-panel__hop"
               data-testid="story-chrono-clear"
               aria-label={t("lane.clear")}
+              title={t("lane.clear")}
               onClick={() => clearLaneView()}
             >
-              ×
+              <XIcon />
             </button>
           </div>
         </div>
@@ -95,7 +105,7 @@ export function LaneWorkspace() {
             title={t("lane.order.asc")}
             onClick={() => setStoryChronoOrder("asc")}
           >
-            ↑
+            <ArrowUpIcon />
           </button>
           <button
             type="button"
@@ -106,7 +116,7 @@ export function LaneWorkspace() {
             title={t("lane.order.desc")}
             onClick={() => setStoryChronoOrder("desc")}
           >
-            ↓
+            <ArrowDownIcon />
           </button>
         </div>
         <p class="lane-empty">

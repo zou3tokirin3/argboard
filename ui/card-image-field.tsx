@@ -5,6 +5,7 @@ import {
   imageBlobFromDataTransfer,
 } from "./clipboard-image.ts";
 import { useCompactChromeHints } from "./compact-chrome.ts";
+import { Maximize2Icon } from "./icons.tsx";
 import { isLocalMediaRef } from "./media.ts";
 import { clearCardImage, setCardImage } from "./state.ts";
 import { useMediaUrl } from "./use-media-url.ts";
@@ -98,7 +99,7 @@ export function CardImageField(props: {
               height={1000}
             />
             <span class="image-enlarge-badge" aria-hidden="true">
-              ⤢
+              <Maximize2Icon />
             </span>
           </button>
         ) : url ? (
