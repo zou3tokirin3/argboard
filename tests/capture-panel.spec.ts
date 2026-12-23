@@ -41,15 +41,18 @@ test("capture panel shows story-time label and one image entry", async ({
     await page.goto(`${origin}/?test=1`);
     await page.waitForSelector('[data-testid="capture-input"]');
 
-    await expect(page.locator(".capture__story-label")).toHaveText("作中の時間");
+    await expect(page.locator(".capture__story-label")).toHaveText(
+      "作中の時間",
+    );
     await expect(page.getByTestId("capture-story-when")).toBeVisible();
     await expect(page.getByTestId("capture-story-until")).toBeVisible();
     await expect(page.getByTestId("capture-image-slot")).toHaveCount(1);
     await expect(page.getByTestId("capture-image-pick")).toHaveCount(0);
     await expect(page.locator(".capture kbd")).toHaveCount(0);
     await expect(page.locator("#capture-hint")).toHaveText(
-      "↵ で追加 · URLを貼ると出典に",
+      "で追加 · URLを貼ると出典に",
     );
+    await expect(page.locator("#capture-hint .icon")).toHaveCount(1);
     await expect(page.locator("#capture-hint code")).toHaveCount(0);
     await expect(page.locator(".right-panel-b__toggle")).toHaveAttribute(
       "title",
@@ -72,7 +75,7 @@ test("capture panel shows story-time label and one image entry", async ({
       .getByRole("option")
       .first()
       .click();
-    await page.getByRole("button", { name: "＋ 新規" }).click();
+    await page.getByRole("button", { name: "新規" }).click();
     const chip = page.getByTestId("capture-tag-chip");
     await expect(chip).toBeVisible();
     const box = await chip.boundingBox();

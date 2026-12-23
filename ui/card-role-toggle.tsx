@@ -1,5 +1,6 @@
 import { t } from "../src/i18n/index.ts";
 import { IconTip, type IconTipAlign } from "./icon-tip.tsx";
+import { FindingDotIcon, SquareDashedIcon } from "./icons.tsx";
 import { isReplaying, updateCardRole } from "./state.ts";
 import type { Card } from "./types.ts";
 
@@ -41,9 +42,7 @@ export function CardRoleToggle({
             void updateCardRole(cardId, "finding");
           }}
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="6" r="3.5" fill="currentColor" />
-          </svg>
+          <FindingDotIcon />
           <span class="icon-labeled-btn__text">{t("stream.role.finding")}</span>
         </button>
       </IconTip>
@@ -61,19 +60,7 @@ export function CardRoleToggle({
             void updateCardRole(cardId, "thought");
           }}
         >
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <rect
-              x="3.5"
-              y="3.5"
-              width="9"
-              height="9"
-              rx="2"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-dasharray="2.5 2"
-            />
-          </svg>
+          <SquareDashedIcon />
           <span class="icon-labeled-btn__text">
             {t("capture.intent.thought.label")}
           </span>

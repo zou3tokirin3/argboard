@@ -3,6 +3,21 @@ import { t } from "../src/i18n/index.ts";
 import { CardRoleToggle } from "./card-role-toggle.tsx";
 import { DigClearViaButton, DigStartButton } from "./digging-controls.tsx";
 import { IconTip } from "./icon-tip.tsx";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  ClockIcon,
+  ClockOffIcon,
+  CornerDownRightIcon,
+  FindingDotIcon,
+  FunnelIcon,
+  LayoutDashboardIcon,
+  MinusIcon,
+  PlusIcon,
+  SearchIcon,
+  SquareDashedIcon,
+  XIcon,
+} from "./icons.tsx";
 import { ImageEnlargeButton } from "./image-overlay.tsx";
 import { isLocalMediaRef } from "./media.ts";
 import { MediaThumb } from "./media-thumb.tsx";
@@ -349,7 +364,7 @@ function StreamViaHit({ title }: { title?: string | null }) {
   if (!title) return null;
   return (
     <span class="stream-card__via-hit" data-testid="stream-card-via-hit">
-      ↳ {title}
+      <CornerDownRightIcon /> {title}
     </span>
   );
 }
@@ -437,12 +452,17 @@ function StreamCardRow(props: StreamCardRowProps) {
                     ? t("stream.branch.expand")
                     : t("stream.branch.collapse")
                 }
+                title={
+                  branchCollapsed
+                    ? t("stream.branch.expand")
+                    : t("stream.branch.collapse")
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   onToggleBranch?.();
                 }}
               >
-                {branchCollapsed ? "▸" : "▾"}
+                {branchCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
               </button>
             </IconTip>
           ) : depth > 0 ? (
@@ -450,7 +470,7 @@ function StreamCardRow(props: StreamCardRowProps) {
           ) : null}
           {depth > 0 ? (
             <span class="stream-tree__nest-mark" aria-hidden="true">
-              ↳
+              <CornerDownRightIcon />
             </span>
           ) : null}
           <time>{timeFormatter.format(card.foundAt)}</time>
@@ -697,7 +717,7 @@ function StreamFilterChip(props: { label: string; onClear: () => void }) {
         title={t("stream.chip.remove", { label: props.label })}
         onClick={props.onClear}
       >
-        ×
+        <XIcon />
       </button>
     </span>
   );
@@ -755,9 +775,10 @@ function TagFocusControls() {
               class="board__focus-icon"
               disabled={hops <= 1}
               aria-label={t("stream.focus.shrink.label")}
+              title={t("stream.focus.shrink.tip")}
               onClick={() => shrinkFocusHops()}
             >
-              −
+              <MinusIcon />
             </button>
           </IconTip>
           <IconTip label={t("stream.focus.expand.tip")}>
@@ -765,9 +786,10 @@ function TagFocusControls() {
               type="button"
               class="board__focus-icon"
               aria-label={t("stream.focus.expand.label")}
+              title={t("stream.focus.expand.tip")}
               onClick={() => expandFocusHops()}
             >
-              ＋
+              <PlusIcon />
             </button>
           </IconTip>
           <IconTip label={t("stream.focus.clear.tip")}>
@@ -776,9 +798,10 @@ function TagFocusControls() {
               class="board__focus-icon"
               data-testid="tag-focus-clear"
               aria-label={t("stream.focus.clear.label")}
+              title={t("stream.focus.clear.tip")}
               onClick={() => clearFocusView()}
             >
-              ×
+              <XIcon />
             </button>
           </IconTip>
         </div>
@@ -955,7 +978,7 @@ export function Stream() {
         <div class="stream__search-block" ref={filterWrapRef}>
           <div class="stream__search-row">
             <label class="search">
-              <span aria-hidden="true">⌕</span>
+              <SearchIcon />
               <input
                 type="search"
                 value={search.value}
@@ -976,15 +999,7 @@ export function Stream() {
               title={t("stream.filters.open")}
               onClick={() => setFiltersOpen((open) => !open)}
             >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path
-                  d="M2 3h12l-4.5 5.5V13l-3-1.5V8.5z"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.4"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <FunnelIcon />
               {activeFilterCount > 0 ? (
                 <span class="stream__filter-badge">{activeFilterCount}</span>
               ) : null}
@@ -1136,23 +1151,9 @@ export function Stream() {
                       onClick={cycleRoleFilter}
                     >
                       {role === "finding" ? (
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <circle cx="8" cy="8" r="3.5" fill="currentColor" />
-                        </svg>
+                        <FindingDotIcon />
                       ) : role === "thought" ? (
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <rect
-                            x="3.5"
-                            y="3.5"
-                            width="9"
-                            height="9"
-                            rx="2"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.5"
-                            stroke-dasharray="2.5 2"
-                          />
-                        </svg>
+                        <SquareDashedIcon />
                       ) : null}
                       <span class="stream__filter-btn-label">
                         {roleFilterLabel(role)}
@@ -1222,42 +1223,9 @@ export function Stream() {
                       onClick={cycleStoryWhenFilter}
                     >
                       {when === "with" ? (
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <path
-                            d="M2 8h12"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.4"
-                            stroke-linecap="round"
-                          />
-                          <path
-                            d="M3 5.5v5M13 5.5v5"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.3"
-                            stroke-linecap="round"
-                          />
-                          <circle cx="8" cy="8" r="2" fill="currentColor" />
-                        </svg>
+                        <ClockIcon />
                       ) : when === "without" ? (
-                        <svg viewBox="0 0 16 16" aria-hidden="true">
-                          <path
-                            d="M2 8h12"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.4"
-                            stroke-linecap="round"
-                            stroke-dasharray="2.2 1.8"
-                          />
-                          <path
-                            d="M3 5.5v5M13 5.5v5"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.3"
-                            stroke-linecap="round"
-                            opacity="0.55"
-                          />
-                        </svg>
+                        <ClockOffIcon />
                       ) : null}
                       <span class="stream__filter-btn-label">
                         {storyWhenFilterLabel(when)}
@@ -1273,37 +1241,12 @@ export function Stream() {
                       data-testid="stream-filter-to-board"
                       aria-pressed={toBoard}
                       aria-label={t("stream.toBoard.label")}
+                      title={t("stream.toBoard.tip")}
                       onClick={() => {
                         boardFilterSync.value = !boardFilterSync.value;
                       }}
                     >
-                      <svg viewBox="0 0 16 16" aria-hidden="true">
-                        <rect
-                          x="1.5"
-                          y="2.5"
-                          width="13"
-                          height="11"
-                          rx="1.5"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.3"
-                        />
-                        <rect
-                          x="4"
-                          y="5"
-                          width="3.5"
-                          height="3"
-                          fill="currentColor"
-                        />
-                        <rect
-                          x="9"
-                          y="8"
-                          width="3"
-                          height="3"
-                          fill="currentColor"
-                          opacity="0.35"
-                        />
-                      </svg>
+                      <LayoutDashboardIcon />
                     </button>
                   </IconTip>
                 </div>

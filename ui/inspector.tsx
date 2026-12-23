@@ -9,6 +9,7 @@ import { t } from "../src/i18n/index.ts";
 import { CardImageField } from "./card-image-field.tsx";
 import { CardRoleToggle } from "./card-role-toggle.tsx";
 import { IconTip } from "./icon-tip.tsx";
+import { CardSizeLargeIcon, CardSizeSmallIcon, XIcon } from "./icons.tsx";
 import { ImageOverlay } from "./image-overlay.tsx";
 import { isCommitEnter, useLinkLabelDraft } from "./link-label-draft.ts";
 import { isLocalMediaRef } from "./media.ts";
@@ -363,7 +364,7 @@ function TagField(props: {
                     }
                   }}
                 >
-                  ×
+                  <XIcon />
                 </button>
               </span>
             );
@@ -793,18 +794,7 @@ function InspectorEditor() {
                 disabled={replaying}
                 onClick={() => void updateCardSize(card.id, "m")}
               >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <rect
-                    x="4"
-                    y="5"
-                    width="8"
-                    height="6"
-                    rx="1"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  />
-                </svg>
+                <CardSizeSmallIcon />
               </button>
             </IconTip>
             <IconTip label={t("inspector.size.large.tip")}>
@@ -818,18 +808,7 @@ function InspectorEditor() {
                 disabled={replaying}
                 onClick={() => void updateCardSize(card.id, "l")}
               >
-                <svg viewBox="0 0 16 16" aria-hidden="true">
-                  <rect
-                    x="2"
-                    y="3"
-                    width="12"
-                    height="10"
-                    rx="1.5"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  />
-                </svg>
+                <CardSizeLargeIcon />
               </button>
             </IconTip>
           </div>

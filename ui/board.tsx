@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { t } from "../src/i18n/index.ts";
 import { boardContentBounds, fitViewportToRect } from "./board-fit.ts";
@@ -12,6 +13,18 @@ import {
   FrameLayer,
   FrameNameField,
 } from "./board-frames.tsx";
+import {
+  BoardSourceMark,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ListIcon,
+  MinusIcon,
+  PlusIcon,
+  ScanIcon,
+  SkipForwardIcon,
+  SunIcon,
+  XIcon,
+} from "./icons.tsx";
 import {
   type Box,
   cardBox,
@@ -508,12 +521,10 @@ type IconButtonProps = {
   class: string;
   testId: string;
   label: string;
-  path: string;
   onClick: () => void;
   disabled?: boolean;
   title?: string;
-  viewBox?: string;
-  strokeWidth?: number;
+  children: ComponentChildren;
 };
 
 function IconButton(props: IconButtonProps) {
@@ -527,16 +538,7 @@ function IconButton(props: IconButtonProps) {
       aria-label={props.label}
       title={props.title ?? props.label}
     >
-      <svg viewBox={props.viewBox ?? "0 0 16 16"} aria-hidden="true">
-        <path
-          d={props.path}
-          fill="none"
-          stroke="currentColor"
-          stroke-width={props.strokeWidth ?? 1.8}
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-      </svg>
+      {props.children}
     </button>
   );
 }
@@ -903,6 +905,7 @@ function LinkLabelFloat({
         labelEditor.value = { linkId: link.id, field: true };
       }}
     >
+      <PlusIcon />
       {t("board.link.add")}
     </button>
   );
@@ -1028,20 +1031,13 @@ function BoardNode({
           <title>{sourceHost(card.url)}</title>
           <rect
             class="board-node__source-hit"
-            x={dims.w - 34}
-            y="8"
-            width="26"
-            height="22"
+            x={dims.w - 36}
+            y="4"
+            width="32"
+            height="32"
             rx="4"
           />
-          <text
-            class="board-node__source-mark"
-            x={dims.w - 21}
-            y="24"
-            text-anchor="middle"
-          >
-            ↗
-          </text>
+          <BoardSourceMark x={dims.w - 28} y={12} />
         </a>
       ) : null}
       <foreignObject
@@ -1134,24 +1130,27 @@ function ReplayBar(props: {
           disabled={stepIndex <= 0}
           onClick={() => stepReplay(-1)}
           label={t("board.replay.previous")}
-          path="M10 3L5 8l5 5"
-        />
+        >
+          <ChevronLeftIcon />
+        </IconButton>
         <IconButton
           class="board__replay-icon"
           testId="replay-next"
           disabled={stepIndex >= stepsLength - 1}
           onClick={() => stepReplay(1)}
           label={t("board.replay.next")}
-          path="M6 3l5 5-5 5"
-        />
+        >
+          <ChevronRightIcon />
+        </IconButton>
         <IconButton
           class="board__replay-icon"
           testId="replay-end"
           disabled={stepIndex >= stepsLength - 1}
           onClick={() => setReplayIndex(stepsLength - 1)}
           label={t("board.replay.end")}
-          path="M4 3l5 5-5 5M12 3v10"
-        />
+        >
+          <SkipForwardIcon />
+        </IconButton>
         <input
           type="range"
           class="board__replay-slider"
@@ -1171,8 +1170,9 @@ function ReplayBar(props: {
           testId="replay-now"
           onClick={() => clearReplay()}
           label={t("inspector.history.exit")}
-          path="M4 4l8 8M12 4l-8 8"
-        />
+        >
+          <XIcon />
+        </IconButton>
       </div>
       <div class="board__replay-label" title={label}>
         {label}
@@ -1231,22 +1231,25 @@ function FocusFloat(props: {
             disabled={hops <= 1}
             label={t("stream.focus.shrink.label")}
             onClick={() => shrinkFocusHops()}
-            path="M3 8h10"
-          />
+          >
+            <MinusIcon />
+          </IconButton>
           <IconButton
             class="board__focus-icon"
             testId="focus-expand"
             label={t("stream.focus.expand.label")}
             onClick={() => expandFocusHops()}
-            path="M8 3v10M3 8h10"
-          />
+          >
+            <PlusIcon />
+          </IconButton>
           <IconButton
             class="board__focus-icon"
             testId="focus-clear"
             label={t("stream.focus.clear.label")}
             onClick={() => clearFocusView()}
-            path="M4 4l8 8M12 4l-8 8"
-          />
+          >
+            <XIcon />
+          </IconButton>
         </>
       ) : (
         <IconButton
@@ -1255,10 +1258,9 @@ function FocusFloat(props: {
           label={t("board.focus.enter")}
           title={t("board.focus.enter.tip")}
           onClick={() => setFocusView(barAnchorId)}
-          viewBox="0 0 24 24"
-          strokeWidth={2.4}
-          path="M12 12m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M3 12h1M20 12h1M12 3v1M12 20v1M5.6 5.6l.7.7M17.7 17.7l.7.7M17.7 5.6l-.7.7M5.6 18.4l.7-.7"
-        />
+        >
+          <SunIcon />
+        </IconButton>
       )}
       {onFrame ? (
         <IconButton
@@ -1266,10 +1268,9 @@ function FocusFloat(props: {
           testId="frame-create"
           label={t("board.frame.create")}
           onClick={onFrame}
-          viewBox="0 0 24 24"
-          strokeWidth={2.4}
-          path="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"
-        />
+        >
+          <ScanIcon />
+        </IconButton>
       ) : null}
       <IconButton
         class="board__focus-icon"
@@ -1277,10 +1278,9 @@ function FocusFloat(props: {
         label={t("lane.label")}
         title={t("board.chrono.tip")}
         onClick={() => void openStoryChrono(barAnchorId)}
-        viewBox="0 0 24 24"
-        strokeWidth={2.4}
-        path="M3 6h18M3 10h12M3 14h8M3 18h5"
-      />
+      >
+        <ListIcon />
+      </IconButton>
     </div>
   );
 }
@@ -2126,8 +2126,9 @@ export function BoardView() {
               onClick={() => {
                 boardFilterSync.value = false;
               }}
-              path="M4 4l8 8M12 4l-8 8"
-            />
+            >
+              <XIcon />
+            </IconButton>
           </div>
         ) : null}
         <svg aria-label={t("board.graph.label")}>

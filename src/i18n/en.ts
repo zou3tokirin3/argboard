@@ -64,12 +64,13 @@ export const en = {
     " / Cancel to discard · Paste again to replace · Existing tags below the title",
   "capture.hint.reference.start":
     "Add a line while viewing the image · Above, switch ",
-  "capture.hint.reference.compactEnd": " · ↵ for a new card · Close to finish",
+  "capture.hint.reference.compactSwitch": " · ",
+  "capture.hint.reference.compactCard": " for a new card · Close to finish",
   "capture.hint.reference.switch": " · ",
   "capture.hint.reference.submit": " for a new card · ",
   "capture.hint.reference.close":
     " / Close to finish · Existing tags below the title",
-  "capture.hint.default": "↵ to add · Paste a URL to use it as the source",
+  "capture.hint.default": " to add · Paste a URL to use it as the source",
   "capture.hint.default.compact":
     " · URLs become sources · Choose a file for an image · Tags are optional",
   "capture.hint.default.image":
@@ -185,7 +186,7 @@ export const en = {
   "inspector.ogp.title": "Get the title from OGP",
   "inspector.ogp.label": "Get title",
   "inspector.storyWhen.placeholder": "Start, e.g. 12:34",
-  "inspector.storyWhen.empty": "+ Add story time",
+  "inspector.storyWhen.empty": "Add story time",
   "inspector.storyUntil.placeholder": "Span end, e.g. 13:00 / 20min",
   "inspector.storyWhen.hint":
     "Times on the left of the discovery log use the wall clock. Enter story time above. Leave the span end empty for a point in time",
@@ -200,9 +201,9 @@ export const en = {
   "inspector.card.delete.many.confirm": "Delete {count} selected cards?",
   "inspector.card.untitled": "(Untitled)",
   "inspector.title.placeholder": "Title",
-  "inspector.body.placeholder": "+ Write the body",
-  "inspector.url.placeholder": "+ Add a URL",
-  "inspector.image.empty": "+ Attach a screenshot",
+  "inspector.body.placeholder": "Write the body",
+  "inspector.url.placeholder": "Add a URL",
+  "inspector.image.empty": "Attach a screenshot",
   "inspector.tag.merge.prompt":
     "Rename “{tag}”, or merge using an existing name ({others})",
   "inspector.tag.rename.prompt": "New name for “{tag}”",
@@ -272,7 +273,7 @@ export const en = {
   "main.capture.add": "Add a card",
   "main.right.close": "Close the right panel",
   "main.right.open": "Open the right panel",
-  "main.capture.new": "＋ New",
+  "main.capture.new": "New",
   "main.right.detail": "Details",
   "main.capture.dialog.label": "Add a card",
   "main.variant.b": "B: Contextual right panel",
@@ -309,7 +310,7 @@ export const en = {
   "lane.order.suspicious": "Order may be wrong",
   "board.link.named.label": "Thread: {label}",
   "board.link.endpoints.label": "Thread {from} → {to}",
-  "board.link.add": "+ Short note",
+  "board.link.add": "Short note",
   "board.frame.create": "Frame selection",
   "board.frame.untitled": "Frame",
   "board.frame.name.label": "Frame name",
