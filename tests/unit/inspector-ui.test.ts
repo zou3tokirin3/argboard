@@ -10,7 +10,8 @@ test("inspector copy avoids internal words and unused danger hints", () => {
   assert.doesNotMatch(ja["inspector.multi.hint"], /糊付け帯|紙クリック/);
   assert.doesNotMatch(ja["inspector.tag.placeholder"], /整理/);
   assert.equal(ja["inspector.tag.organize.label"], "タグを整理");
-  assert.equal(ja["inspector.storyWhen.empty"], "作中時間を書く");
+  assert.equal(ja["inspector.storyWhen.placeholder"], "作中時間 例 8:30〜13:00");
+  assert.equal(ja["capture.storyTime.label"], "作中時間");
   assert.equal(ja["inspector.image.empty"], "スクショを付ける");
   assert.equal(ja["inspector.card.delete.confirm"], "「{title}」を消しますか？");
   assert.equal(ja["inspector.card.delete.many.confirm"], "選んだ{count}枚を消しますか？");

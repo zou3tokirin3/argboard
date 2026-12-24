@@ -216,7 +216,7 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
     expect(emptyBodyHeight).toBeLessThan(64);
     await expect(page.getByTestId("inspector-story-when")).toHaveAttribute(
       "placeholder",
-      "作中時間を書く",
+      "作中時間 例 8:30〜13:00",
     );
     await expect(page.getByTestId("inspector-story-until")).toHaveCount(0);
     await expect(page.getByTestId("inspector-url")).toHaveAttribute(

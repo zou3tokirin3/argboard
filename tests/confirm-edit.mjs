@@ -50,13 +50,25 @@ export async function verifyEdits(page, origin, shot = async () => {}) {
   assert.deepEqual((await calls(page))[1].patch, { body: '別欄の下書き' });
   passed.push('field isolation: separate title/body patches');
   await shot('03-field-only-1280');
-  for (const [testId, field, value] of [['inspector-url','url','https://example.invalid/'], ['inspector-story-when','storyWhen','12:34'], ['inspector-story-until','storyUntil','13:00']]) {
-    const input = page.getByTestId(testId), before = (await calls(page)).length;
-    await input.fill(value); await input.press('Enter');
+  {
+    const url = page.getByTestId('inspector-url'), before = (await calls(page)).length;
+    await url.fill('https://example.invalid/'); await url.press('Enter');
     await page.waitForFunction(n => window.__t098Calls?.length === n, before + 1);
-    assert.deepEqual((await calls(page)).at(-1).patch, { [field]: value });
+    assert.deepEqual((await calls(page)).at(-1).patch, { url: 'https://example.invalid/' });
   }
-  passed.push('URL and both dates: isolated Enter commits');
+  {
+    const story = page.getByTestId('inspector-story-when'), before = (await calls(page)).length;
+    await story.fill('12:34'); await story.press('Enter');
+    await page.waitForFunction(n => window.__t098Calls?.length === n, before + 1);
+    assert.deepEqual((await calls(page)).at(-1).patch, { storyWhen: '12:34' });
+  }
+  {
+    const story = page.getByTestId('inspector-story-when'), before = (await calls(page)).length;
+    await story.fill('12:34〜13:00'); await story.press('Enter');
+    await page.waitForFunction(n => window.__t098Calls?.length === n, before + 1);
+    assert.deepEqual((await calls(page)).at(-1).patch, { storyUntil: '13:00' });
+  }
+  passed.push('URL and story time: isolated Enter commits');
   const beforeIme = (await calls(page)).length;
   await title.fill('日本語変換中');
   await title.dispatchEvent('compositionstart', { data: 'にほんご' });
