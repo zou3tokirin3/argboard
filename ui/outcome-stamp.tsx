@@ -1,6 +1,5 @@
 import { t } from "../src/i18n/index.ts";
-import { nodeDims } from "./node-size.ts";
-import { outcomeStampScale } from "./outcome-stamp.ts";
+import { OUTCOME_STAMP_CENTER, outcomeStampScale } from "./outcome-stamp.ts";
 import { type ThoughtOutcome, thoughtOutcomeLabel } from "./thought-outcome.ts";
 import type { Card } from "./types.ts";
 
@@ -28,7 +27,7 @@ function OutcomeStamp({
       data-testid="board-outcome-stamp"
       data-card-id={cardId}
       data-outcome={outcome}
-      transform={`translate(${x + 2} ${y + 2}) scale(${scale})`}
+      transform={`translate(${x + OUTCOME_STAMP_CENTER} ${y + OUTCOME_STAMP_CENTER}) scale(${scale})`}
       role="img"
       aria-label={label}
     >
@@ -86,7 +85,7 @@ export function OutcomeStampLayer({
             outcome={card.outcome}
             x={position.x}
             y={position.y}
-            scale={outcomeStampScale(zoom, nodeDims(card))}
+            scale={outcomeStampScale(zoom)}
             dimmed={litSet ? !litSet.has(cardId) : false}
           />
         );

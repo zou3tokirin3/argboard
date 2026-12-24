@@ -85,6 +85,33 @@ const SEED = {
   ui: { panelPhase: "closed" },
 };
 
+const LAYOUT_SEED = {
+  ...SEED,
+  links: [
+    {
+      id: "k1",
+      from: "open",
+      to: "held",
+      label: "時刻が逆",
+      kind: "contradicts",
+    },
+    { id: "k2", from: "held", to: "failed", label: "", kind: "connects" },
+  ],
+  boards: [
+    {
+      ...SEED.boards[0],
+      positions: {
+        plain: { x: 40, y: 70 },
+        open: { x: 300, y: 70 },
+        held: { x: 40, y: 230 },
+        failed: { x: 300, y: 230 },
+        finding: { x: 560, y: 70 },
+      },
+      frames: [{ id: "f1", title: "駅員まわり", x: 20, y: 40, w: 540, h: 340 }],
+    },
+  ],
+};
+
 async function withServer(run: (origin: string) => Promise<void>) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
@@ -102,7 +129,11 @@ async function withServer(run: (origin: string) => Promise<void>) {
   }
 }
 
-async function seed(page: Page, origin: string) {
+async function seed(
+  page: Page,
+  origin: string,
+  data: unknown = SEED,
+) {
   await page.addInitScript(() => {
     localStorage.setItem("argboard.installTipDismissed", "1");
   });
@@ -110,12 +141,12 @@ async function seed(page: Page, origin: string) {
   await page.waitForFunction(
     () => (globalThis as { __argboardTest?: TestApi }).__argboardTest,
   );
-  await page.evaluate(async (data) => {
+  await page.evaluate(async (project) => {
     const api = (globalThis as unknown as { __argboardTest: TestApi })
       .__argboardTest;
-    await api.importProjectFromText(JSON.stringify(data));
+    await api.importProjectFromText(JSON.stringify(project));
     await api.setPanelPhase("closed");
-  }, SEED);
+  }, data);
   await expect(page.getByTestId("board-node").first()).toBeVisible();
 }
 
@@ -207,7 +238,7 @@ test("stamp stays in front of the selection ring and does not block dragging", a
       .boundingBox();
     if (!stampBox) throw new Error("open stamp missing");
     await page.mouse.move(
-      stampBox.x + stampBox.width / 2,
+      stampBox.x + 3,
       stampBox.y + stampBox.height / 2,
     );
     await page.mouse.down();
@@ -276,43 +307,178 @@ test("discovery log shows each outcome once", async ({ page }) => {
   });
 });
 
-test("zoomed-out stamp grows but stays capped against the card", async ({
+test("zoomed-out stamp stays small enough to stay inside the header and clear of labels", async ({
   page,
 }) => {
   await withServer(async (origin) => {
-    await seed(page, origin);
+    await seed(page, origin, LAYOUT_SEED);
+    const scaleOf = () =>
+      page
+        .locator('[data-testid="board-outcome-stamp"][data-card-id="open"]')
+        .evaluate((el) => {
+          const transform = el.getAttribute("transform") ?? "";
+          return Number(transform.match(/scale\(([\d.]+)\)/)?.[1] ?? "1");
+        });
+    const problems = () =>
+      page.evaluate(() => {
+        const overlap = (a: DOMRect, b: DOMRect) => {
+          const w = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          return w > 0.01 && h > 0.01;
+        };
+        const rect = (el: Element) => el.getBoundingClientRect();
+        const stamps = [
+          ...document.querySelectorAll('[data-testid="board-outcome-stamp"]'),
+        ];
+        const labels = [
+          ...document.querySelectorAll(".link__label, .frame-label"),
+        ];
+        const texts = [
+          ...document.querySelectorAll(
+            ".board-node__index, .board-node__title, .board-node__preview",
+          ),
+        ];
+        const bad: string[] = [];
+        for (const stamp of stamps) {
+          const id = stamp.getAttribute("data-card-id") ?? "";
+          const paper = document.querySelector(
+            `[data-testid="board-node"][data-card-id="${id}"] .board-node__paper`,
+          );
+          if (!paper) {
+            bad.push(`${id}:no-paper`);
+            continue;
+          }
+          const s = rect(stamp);
+          const c = rect(paper);
+          if (
+            s.left < c.left - 0.01 ||
+            s.right > c.right + 0.01 ||
+            s.top < c.top - 0.01 ||
+            s.bottom > c.bottom + 0.01
+          ) {
+            bad.push(`${id}:outside-card`);
+          }
+          for (const el of [...labels, ...texts]) {
+            if (overlap(s, rect(el))) {
+              bad.push(
+                `${id}:overlaps:${el.getAttribute("class") ?? el.tagName}`,
+              );
+            }
+          }
+        }
+        return bad;
+      });
+
+    await page.evaluate(() => {
+      const api = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      api.setBoardViewportLocal({ x: 20, y: 40, zoom: 1 });
+    });
+    expect(await scaleOf()).toBe(1);
+    expect(await problems()).toEqual([]);
+
     await page.evaluate(() => {
       const api = (globalThis as unknown as { __argboardTest: TestApi })
         .__argboardTest;
       api.setBoardViewportLocal({ x: 20, y: 40, zoom: 0.4 });
     });
-    const grown = await page
-      .locator('[data-testid="board-outcome-stamp"][data-card-id="open"]')
-      .evaluate((el) => {
-        const transform = el.getAttribute("transform") ?? "";
-        const scale = Number(transform.match(/scale\(([\d.]+)\)/)?.[1] ?? "1");
-        const card = document.querySelector(
-          '[data-testid="board-node"][data-card-id="open"] .board-node__paper',
-        );
-        return {
-          scale,
-          cardH: Number(card?.getAttribute("height") ?? "0"),
-        };
-      });
-    expect(grown.scale).toBeGreaterThan(1);
-    expect(grown.scale * 24).toBeLessThanOrEqual(grown.cardH * 0.32 + 0.01);
+    const atMinZoom = await scaleOf();
+    expect(atMinZoom).toBeCloseTo(1.25, 5);
+    expect(24 * atMinZoom * 0.4).toBeCloseTo(12, 4);
+    expect(await problems()).toEqual([]);
 
     await page.evaluate(() => {
       const api = (globalThis as unknown as { __argboardTest: TestApi })
         .__argboardTest;
       api.setBoardViewportLocal({ x: 20, y: 40, zoom: 0.15 });
     });
-    const capped = await page
-      .locator('[data-testid="board-outcome-stamp"][data-card-id="open"]')
-      .evaluate((el) => {
-        const transform = el.getAttribute("transform") ?? "";
-        return Number(transform.match(/scale\(([\d.]+)\)/)?.[1] ?? "1");
+    const far = await scaleOf();
+    expect(far).toBeCloseTo(1.25, 5);
+    expect(24 * far * 0.15).toBeLessThan(12);
+    expect(await problems()).toEqual([]);
+  });
+});
+
+test("every point on the stamp hits its card and dragging the outer edge moves it", async ({
+  page,
+}) => {
+  await withServer(async (origin) => {
+    await seed(page, origin, LAYOUT_SEED);
+    await page.evaluate(() => {
+      const api = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      api.setBoardViewportLocal({ x: 20, y: 40, zoom: 0.4 });
+    });
+    const hits = await page.evaluate(() => {
+      const stamp = document.querySelector(
+        '[data-testid="board-outcome-stamp"][data-card-id="failed"]',
+      );
+      if (!stamp) throw new Error("failed stamp missing");
+      const b = stamp.getBoundingClientRect();
+      const points = [
+        [b.left + 1, b.top + b.height / 2],
+        [b.right - 1, b.top + b.height / 2],
+        [b.left + b.width / 2, b.top + 1],
+        [b.left + b.width / 2, b.bottom - 1],
+        [b.left + b.width / 2, b.top + b.height / 2],
+      ];
+      return points.map(([x, y]) => {
+        const el = document.elementFromPoint(x, y);
+        return el?.closest('[data-testid="board-node"]')?.getAttribute(
+          "data-card-id",
+        );
       });
-    expect(capped * 24).toBeLessThanOrEqual(128 * 0.32 + 0.01);
+    });
+    expect(hits).toEqual(["failed", "failed", "failed", "failed", "failed"]);
+
+    const node = page.locator(
+      '[data-testid="board-node"][data-card-id="failed"]',
+    );
+    const before = await node.evaluate((el) => el.getAttribute("transform"));
+    const stampBox = await page
+      .locator('[data-testid="board-outcome-stamp"][data-card-id="failed"]')
+      .boundingBox();
+    if (!stampBox) throw new Error("failed stamp missing");
+    await page.mouse.move(stampBox.x + 3, stampBox.y + stampBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(stampBox.x + 43, stampBox.y + 33, { steps: 5 });
+    await page.mouse.up();
+    await expect
+      .poll(async () => node.evaluate((el) => el.getAttribute("transform")))
+      .not.toBe(before);
+  });
+});
+
+test("stamp on a card at the frame's top-left corner stays clear of the frame label", async ({
+  page,
+}) => {
+  await withServer(async (origin) => {
+    const data = structuredClone(LAYOUT_SEED);
+    data.boards[0].positions.plain = { x: 560, y: 230 };
+    data.boards[0].positions.held = { x: 20, y: 40 };
+    await seed(page, origin, data);
+    await page.evaluate(() => {
+      const api = (globalThis as unknown as { __argboardTest: TestApi })
+        .__argboardTest;
+      api.setBoardViewportLocal({ x: 20, y: 20, zoom: 1 });
+    });
+    const result = await page.evaluate(() => {
+      const stamp = document.querySelector(
+        '[data-testid="board-outcome-stamp"][data-card-id="held"]',
+      );
+      const label = document.querySelector(".frame-label");
+      if (!stamp || !label) throw new Error("stamp or frame label missing");
+      const s = stamp.getBoundingClientRect();
+      const l = label.getBoundingClientRect();
+      const w = Math.min(s.right, l.right) - Math.max(s.left, l.left);
+      const h = Math.min(s.bottom, l.bottom) - Math.max(s.top, l.top);
+      const hit = document
+        .elementFromPoint(s.left + s.width / 2, s.top + s.height / 2)
+        ?.closest('[data-testid="board-node"]')
+        ?.getAttribute("data-card-id");
+      return { overlaps: w > 0.01 && h > 0.01, hit };
+    });
+    expect(result.overlaps).toBe(false);
+    expect(result.hit).toBe("held");
   });
 });

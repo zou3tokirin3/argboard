@@ -45,6 +45,7 @@ import {
   type NodeDims,
   nodeDims,
 } from "./node-size.ts";
+import { BOARD_HEADER_TEXT_X } from "./outcome-stamp.ts";
 import { OutcomeStampLayer } from "./outcome-stamp.tsx";
 import {
   captureFrameMove,
@@ -942,7 +943,8 @@ function BoardNode({
   const hasTags = tags.length > 0;
   const hasImage = isLocalMediaRef(card.image);
   const hasOgpImage = !hasImage && !!card.ogpImage;
-  const adhesiveTagWidth = dims.w - 88;
+  const headerWidth = dims.w - BOARD_HEADER_TEXT_X - 34;
+  const adhesiveTagWidth = headerWidth - 40;
   const { shown: visibleTags, hidden: hiddenTagCount } = fitTagsOneLine(
     tags,
     adhesiveTagWidth,
@@ -989,9 +991,9 @@ function BoardNode({
         aria-label={t("board.node.move.label")}
       />
       <foreignObject
-        x="14"
+        x={BOARD_HEADER_TEXT_X}
         y="7"
-        width={dims.w - 48}
+        width={headerWidth}
         height="26"
         style={{ pointerEvents: "none" }}
       >
