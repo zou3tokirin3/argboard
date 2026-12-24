@@ -85,11 +85,11 @@ test("left log uses filter chips and tag focus without filling search", async ({
     await page.getByTestId("stream-tag-focus-btn").click();
     await expect(page.getByRole("searchbox")).toHaveValue("");
     await expect(page.getByTestId("stream-filter-chips")).toContainText(
-      "視点 #駅",
+      "周りだけ見る #駅",
     );
     await page
       .getByTestId("stream-filter-chips")
-      .getByRole("button", { name: "視点 #駅を外す" })
+      .getByRole("button", { name: "周りだけ見る #駅を外す" })
       .click();
     await expect(page.getByTestId("stream-filter-chips")).toHaveCount(0);
   } finally {

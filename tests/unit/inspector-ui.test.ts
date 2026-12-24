@@ -5,7 +5,11 @@ import { ja } from "../../src/i18n/ja.ts";
 
 test("inspector copy avoids internal words and unused danger hints", () => {
   assert.equal(ja["inspector.tag.label"], "タグ");
-  assert.equal(ja["inspector.body.placeholder"], "本文を書く");
+  assert.equal(ja["inspector.body.placeholder"], "メモを書く");
+  assert.equal(ja["inspector.label"], "詳細");
+  assert.equal(ja["inspector.eyebrow"], "詳細");
+  assert.equal(ja["inspector.url.placeholder"], "出典URLを書く");
+  assert.equal(ja["inspector.ogp.title"], "ページからタイトルを取得");
   assert.match(ja["inspector.multi.hint"], /カード/);
   assert.doesNotMatch(ja["inspector.multi.hint"], /糊付け帯|紙クリック/);
   assert.doesNotMatch(ja["inspector.tag.placeholder"], /整理/);

@@ -103,7 +103,9 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
 
     const inspector = page.locator(".inspector");
     await expect(inspector).toBeVisible();
+    await expect(inspector).toHaveAttribute("aria-label", "詳細");
     await expect(inspector.getByText("簡易編集")).toHaveCount(0);
+    await expect(inspector.getByText("カード編集")).toHaveCount(0);
     await expect(inspector.getByText("壁時計")).toHaveCount(0);
     await expect(inspector.getByText("Delete キーでも削除できます")).toHaveCount(
       0,
@@ -208,7 +210,7 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
     await page.evaluate(() => window.__argboardTest.selectSingleCard("empty"));
     await expect(page.getByTestId("inspector-body")).toHaveAttribute(
       "placeholder",
-      "本文を書く",
+      "メモを書く",
     );
     const emptyBodyHeight = await page
       .getByTestId("inspector-body")
@@ -221,7 +223,7 @@ test("inspector keeps readable type, confirm-delete, and hides internal labels",
     await expect(page.getByTestId("inspector-story-until")).toHaveCount(0);
     await expect(page.getByTestId("inspector-url")).toHaveAttribute(
       "placeholder",
-      "URLを書く",
+      "出典URLを書く",
     );
     await expect(page.getByTestId("inspector-image")).toHaveText(
       "スクショを付ける",

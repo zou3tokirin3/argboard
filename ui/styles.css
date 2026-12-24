@@ -1990,7 +1990,7 @@
       transparent);
   }
   .inspector__size-toggle button.is-active[aria-label="発見"],
-  .capture-intent-toggle button.is-active[aria-label="掘る"] {
+  .capture-intent-toggle button.is-active[aria-label="発見"] {
     color: var(--accent);
     background: var(--accent-soft);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%,
