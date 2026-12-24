@@ -26,6 +26,7 @@ import {
 import { isLocalMediaRef } from "./media.ts";
 import { useNarrowScreen } from "./narrow-screen.ts";
 import {
+  activeProjectId,
   addCard,
   clearExploreImageDraft,
   clearSearchKeyword,
@@ -778,6 +779,13 @@ export function Capture(props: { wide?: boolean }) {
   const [storyText, setStoryText] = useState("");
   const [storyOpen, setStoryOpen] = useState(false);
   const draftRef = useRef("");
+  const projectId = activeProjectId.value;
+
+  // Do not carry a half-typed story time into another case.
+  useEffect(() => {
+    setStoryText("");
+    setStoryOpen(false);
+  }, [projectId]);
 
   // Pre-fill input with parent title prefix when digging starts or switches card.
   useEffect(() => {

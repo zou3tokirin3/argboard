@@ -109,6 +109,58 @@ test("PC capture records one story-time field and keeps dates intact", async ({
   });
 });
 
+test("switching case clears a half-typed story time", async ({ page }) => {
+  await withServer(async (origin) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await openApp(page, origin);
+    const firstId = await page.evaluate(() => {
+      const api = (
+        globalThis as typeof globalThis & {
+          __argboardTest?: { getState: () => { id: string } };
+        }
+      ).__argboardTest;
+      return api?.getState().id ?? "";
+    });
+    expect(firstId).not.toBe("");
+
+    await page.getByTestId("capture-input").fill("混入チェック");
+    await page.getByTestId("capture-story-when").fill("12:00〜13:00");
+
+    await page.evaluate(async () => {
+      const api = (
+        globalThis as typeof globalThis & {
+          __argboardTest?: { createProject: (name: string) => Promise<unknown> };
+        }
+      ).__argboardTest;
+      await api?.createProject("別ケース");
+    });
+
+    await expect(page.getByTestId("capture-story-when")).toHaveValue("");
+    await page.getByTestId("capture-input").fill("次のケースの手がかり");
+    await page.getByTestId("capture-input").press("Enter");
+    await expect
+      .poll(async () =>
+        (await cards(page)).find((card) => card.title === "次のケースの手がかり"),
+      )
+      .toMatchObject({ title: "次のケースの手がかり" });
+    const recorded = (await cards(page)).find(
+      (card) => card.title === "次のケースの手がかり",
+    );
+    expect(recorded?.storyWhen).toBeUndefined();
+    expect(recorded?.storyUntil).toBeUndefined();
+
+    await page.evaluate(async (projectId: string) => {
+      const api = (
+        globalThis as typeof globalThis & {
+          __argboardTest?: { switchProject: (id: string) => Promise<void> };
+        }
+      ).__argboardTest;
+      await api?.switchProject(projectId);
+    }, firstId);
+    await expect(page.getByTestId("capture-story-when")).toHaveValue("");
+  });
+});
+
 test("IME confirm Enter does not record from the story-time field", async ({
   page,
 }) => {
