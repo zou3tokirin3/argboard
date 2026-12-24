@@ -2996,6 +2996,44 @@
   .board__link-front .link__stroke {
     stroke-width: 8;
   }
+  .board__outcome-stamps {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .board-outcome-stamp {
+    pointer-events: none;
+  }
+  .board-outcome-stamp.is-dimmed {
+    opacity: 0.22;
+  }
+  .board-outcome-stamp__bg {
+    stroke-width: 2;
+  }
+  .board-outcome-stamp.is-open .board-outcome-stamp__bg {
+    fill: var(--bg);
+    stroke: var(--amber-ink);
+    stroke-dasharray: 3 2.2;
+  }
+  .board-outcome-stamp.is-held .board-outcome-stamp__bg {
+    fill: var(--green-ink);
+    stroke: var(--bg);
+  }
+  .board-outcome-stamp.is-failed .board-outcome-stamp__bg {
+    fill: var(--red-ink);
+    stroke: var(--bg);
+  }
+  .board-outcome-stamp path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .board-outcome-stamp.is-open text {
+    fill: var(--amber-ink);
+    font: 700 15px "IBM Plex Sans JP", sans-serif;
+  }
   /* 名前と選択中のつまみを、選択バーと糸のラベルバーより前に置く。つまみは名前より前。 */
   .board__frame-labels {
     z-index: 4;

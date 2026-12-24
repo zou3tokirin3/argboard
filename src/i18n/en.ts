@@ -286,6 +286,7 @@ export const en = {
   "main.save.project.error": "Could not save “{name}”",
   "main.project.summary": "{name} ({count} cards · {when})",
   "board.node.move.label": "Drag here to move",
+  "board.outcome.stamp": "Verdict: {outcome}",
   "board.source.open": "Open source URL",
   "board.link.connect.label": "Drag a thread to connect",
   "board.replay.previous": "Previous step",
