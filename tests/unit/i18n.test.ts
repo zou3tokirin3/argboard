@@ -278,6 +278,15 @@ test("glossary screen wording is applied to both catalogs", () => {
   assert.equal(translateEn("stream.focus.hops", { hops: 2 }), "Hops: 2");
   assert.equal(translateEn("board.node.move.label"), "Drag here to move");
   assert.equal(translateEn("inspector.ogp.title"), "Get the title from the page");
+  assert.equal(translateEn("board.focus.enter"), "Around only");
+  assert.equal(translateEn("stream.focus.tags.label"), "Around only by tag");
+  assert.equal(translateEn("stream.focus.clear.label"), "Clear around-only");
+  assert.equal(translateEn("board.replay.readOnly"), "Follow history (read-only)");
+  assert.equal(translateEn("stream.meta.branch", { count: 1 }), " · Branches: 1");
+  assert.equal(
+    t("capture.hint.default.compact"),
+    " · URLは出典URLに · スクショはファイル選択 · タグは任意",
+  );
 
   const jaValues = Object.values(ja).join("\n");
   for (const old of [

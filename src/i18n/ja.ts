@@ -74,7 +74,7 @@ export const ja = {
     "／閉じるで終了 · タイトル下のチップで既出タグ",
   "capture.hint.default": " で追加 · URLを貼ると出典URLに",
   "capture.hint.default.compact":
-    " · URLは出典URL · スクショはファイル選択 · タグは任意",
+    " · URLは出典URLに · スクショはファイル選択 · タグは任意",
   "capture.hint.default.image": "／ドラッグでスクショ（確定前に編集） ·",
   "capture.hint.default.history":
     " で入力履歴 · タイトル下のチップで既出タグ（任意）",
