@@ -45,6 +45,7 @@ import {
   type NodeDims,
   nodeDims,
 } from "./node-size.ts";
+import { OutcomeStampLayer } from "./outcome-stamp.tsx";
 import {
   captureFrameMove,
   type FrameMove,
@@ -2234,6 +2235,22 @@ export function BoardView() {
               positions={board.positions}
               cards={current.cards}
               selectedIds={selectedIds}
+            />
+          </g>
+        </svg>
+        <svg
+          class="board__outcome-stamps"
+          style="position:absolute;inset:0;pointer-events:none"
+        >
+          <g
+            transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.zoom})`}
+          >
+            <OutcomeStampLayer
+              cards={cardMap}
+              cardIds={board.cardIds}
+              positions={board.positions}
+              zoom={viewport.zoom}
+              litSet={litSet}
             />
           </g>
         </svg>

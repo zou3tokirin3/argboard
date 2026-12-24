@@ -282,6 +282,7 @@ export const ja = {
   "main.save.project.error": "『{name}』を保存できませんでした",
   "main.project.summary": "{name}（{count}枚・{when}）",
   "board.node.move.label": "ここをドラッグして移動",
+  "board.outcome.stamp": "判定: {outcome}",
   "board.source.open": "出典URLを開く",
   "board.link.connect.label": "糸をドラッグして接続",
   "board.replay.previous": "前のステップ",

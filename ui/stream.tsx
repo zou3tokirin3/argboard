@@ -197,7 +197,7 @@ function streamCardStatus(
 }
 
 function streamMetaLabel(
-  card: { role?: "finding" | "thought"; outcome?: Card["outcome"] },
+  card: { role?: "finding" | "thought" },
   status: string,
   childCount: number,
 ): string {
@@ -205,10 +205,9 @@ function streamMetaLabel(
     card.role === "thought"
       ? t("stream.role.thought")
       : t("stream.role.finding");
-  const outcome = card.outcome ? ` · ${thoughtOutcomeLabel(card.outcome)}` : "";
   const branch =
     childCount > 0 ? t("stream.meta.branch", { count: childCount }) : "";
-  return `${role}${outcome} · ${status}${branch}`;
+  return `${role} · ${status}${branch}`;
 }
 
 function isMetaToolTarget(target: EventTarget | null): boolean {
@@ -561,7 +560,7 @@ function StreamCardRow(props: StreamCardRowProps) {
                     ))}
                   </span>
                 ) : null}
-                {card.outcome ? (
+                {card.outcome && !(selected && !replaying) ? (
                   <IconTip
                     align="start"
                     label={t("stream.outcome.tipLabel", {
@@ -637,7 +636,7 @@ function StreamCardRow(props: StreamCardRowProps) {
                     ))}
                   </span>
                 ) : null}
-                {card.outcome ? (
+                {card.outcome && !(selected && !replaying) ? (
                   <IconTip
                     align="start"
                     label={t("stream.outcome.tipLabel", {
