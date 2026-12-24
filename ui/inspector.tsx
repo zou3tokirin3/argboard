@@ -946,7 +946,11 @@ function InspectorEditor() {
       </label>
       {ogpImage ? (
         <div class="inspector__ogp-preview">
-          <img src={ogpImage} alt="OGP preview" loading="lazy" />
+          <img
+            src={ogpImage}
+            alt={t("inspector.ogp.preview.alt")}
+            loading="lazy"
+          />
         </div>
       ) : null}
       {isLocalMediaRef(card.image) || imageOpen ? (

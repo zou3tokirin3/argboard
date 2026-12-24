@@ -268,11 +268,11 @@ test("URL lines keep the original address and stay safe when malformed", () => {
   const markdown = projectToMarkdown(project);
   assert.match(
     markdown,
-    /- URL: <https:\/\/example\.com\/my-page\?x=1&y=2#sec>/,
+    /- 出典URL: <https:\/\/example\.com\/my-page\?x=1&y=2#sec>/,
   );
   assert.equal(markdown.includes(original), true);
   assert.doesNotMatch(markdown, /my\\-page|&amp;y=2|\\#sec/);
-  assert.match(markdown, /- URL: `https:\/\/example\.com\/<x> next\?a=1&b=2`/);
+  assert.match(markdown, /- 出典URL: `https:\/\/example\.com\/<x> next\?a=1&b=2`/);
   assert.match(markdown, /### 発見: 後のカード/);
   assert.match(markdown, /画像は含みません。/);
 });

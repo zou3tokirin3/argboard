@@ -52,7 +52,7 @@ test("capture panel shows story-time label and one image entry", async ({
     await expect(page.getByTestId("capture-image-pick")).toHaveCount(0);
     await expect(page.locator(".capture kbd")).toHaveCount(0);
     await expect(page.locator("#capture-hint")).toHaveText(
-      "で追加 · URLを貼ると出典に",
+      "で追加 · URLを貼ると出典URLに",
     );
     await expect(page.locator("#capture-hint .icon")).toHaveCount(1);
     await expect(page.locator("#capture-hint code")).toHaveCount(0);

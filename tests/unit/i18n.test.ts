@@ -39,9 +39,9 @@ test("translation preserves wording and treats substitutions as literal text", (
     "",
     "日本語",
   ]) {
-    assert.equal(t("imageOverlay.dialog.label", { title }), `${title} の画像`);
+    assert.equal(t("imageOverlay.dialog.label", { title }), `${title} のスクショ`);
   }
-  assert.equal(t("imageOverlay.dialog.label", { title: 42 }), "42 の画像");
+  assert.equal(t("imageOverlay.dialog.label", { title: 42 }), "42 のスクショ");
 });
 
 test("missing runtime messages fall back to ja; warnings are development-only", (ctx) => {
@@ -53,7 +53,7 @@ test("missing runtime messages fall back to ja; warnings are development-only", 
   assert.equal(warn.mock.callCount(), 0);
   assert.equal(
     createTranslator({}, true)("imageOverlay.dialog.label", { title: "A" }),
-    "A の画像",
+    "A のスクショ",
   );
   assert.equal(warn.mock.callCount(), 1);
   createTranslator(ja, true)("imageOverlay.close.label");
@@ -178,7 +178,7 @@ test("slice11 project history labels and import errors preserve exact Japanese w
   assert.equal(t("project.history.cardPlaced", { title: "A" }), "配置 · A");
   assert.equal(t("project.history.linkAddedContradicts"), "糸 · 要検討");
   assert.equal(t("project.history.linkAdded"), "糸 · 接続");
-  assert.equal(t("project.history.linkLabel", { label: "A" }), "ラベル · A");
+  assert.equal(t("project.history.linkLabel", { label: "A" }), "ひとこと · A");
   assert.equal(t("project.history.linkMarkedContradicts"), "糸 · 要検討に");
   assert.equal(t("project.history.linkMarkedConnects"), "糸 · 通常に");
   assert.equal(t("project.history.linkRemoved"), "糸 · 削除");
@@ -233,6 +233,92 @@ test("project Japanese literals are persisted-data and demo exceptions only", ()
   ]);
 });
 
+test("glossary screen wording is applied to both catalogs", () => {
+  const translateEn = createTranslator(en);
+  assert.equal(t("capture.intent.dig.label"), "発見");
+  assert.equal(translateEn("capture.intent.dig.label"), "Discovery");
+  assert.equal(t("stream.placement.unplaced"), "未配置");
+  assert.equal(t("stream.placement.placed"), "配置済み");
+  assert.equal(t("stream.status.placed"), "配置済み");
+  assert.equal(t("stream.filter.placed"), "配置済みのみ");
+  assert.equal(t("stream.placement.tip"), "配置 · クリックで すべて → 未配置 → 配置済み");
+  assert.equal(t("stream.eyebrow"), "履歴をたどる");
+  assert.equal(t("board.replay.readOnly"), "履歴をたどる（読み取り専用）");
+  assert.equal(t("stream.via.clear"), "発見元を外す");
+  assert.equal(t("stream.via.clearFrom", { title: "A" }), "「A」の発見元を外す");
+  assert.equal(t("inspector.link.heading"), "ひとこと");
+  assert.equal(t("inspector.link.unlabeled"), "（ひとことなし）");
+  assert.equal(t("stream.outcome.label"), "判定");
+  assert.equal(t("stream.outcome.open"), "未検証");
+  assert.equal(t("thoughtOutcome.field.label"), "判定");
+  assert.equal(t("capture.input.label"), "新しいカード");
+  assert.equal(t("stream.search.label"), "カードを検索");
+  assert.equal(t("stream.empty.initial"), "まだカードがありません");
+  assert.equal(t("stream.focus.label"), "周りだけ見る");
+  assert.equal(t("board.focus.enter"), "周りだけ見る");
+  assert.equal(t("stream.focus.shrink.label"), "1周戻す");
+  assert.equal(t("stream.focus.expand.label"), "1周広げる");
+  assert.equal(t("stream.focus.hops", { hops: 2 }), "2周");
+  assert.equal(t("lane.hops", { hops: 2 }), "作中 · 2周");
+  assert.equal(t("stream.meta.branch", { count: 3 }), " · 3件");
+  assert.equal(t("inspector.tag.unsettled"), "1枚だけ");
+  assert.equal(t("capture.tags.unsettled.title", { name: "x" }), "1枚だけ: x");
+  assert.equal(t("inspector.title.placeholder"), "タイトル");
+  assert.equal(t("inspector.body.placeholder"), "メモを書く");
+  assert.equal(t("inspector.url.placeholder"), "出典URLを書く");
+  assert.equal(t("inspector.label"), "詳細");
+  assert.equal(t("inspector.eyebrow"), "詳細");
+  assert.equal(t("board.node.move.label"), "ここをドラッグして移動");
+  assert.equal(t("inspector.ogp.title"), "ページからタイトルを取得");
+  assert.equal(t("stream.status.image"), "スクショ");
+  assert.equal(t("imageOverlay.dialog.label", { title: "A" }), "A のスクショ");
+  assert.equal(translateEn("stream.outcome.label"), "Verdict");
+  assert.equal(translateEn("inspector.label"), "Details");
+  assert.equal(translateEn("stream.eyebrow"), "Follow history");
+  assert.equal(translateEn("stream.focus.hops", { hops: 2 }), "Hops: 2");
+  assert.equal(translateEn("board.node.move.label"), "Drag here to move");
+  assert.equal(translateEn("inspector.ogp.title"), "Get the title from the page");
+  assert.equal(translateEn("board.focus.enter"), "Around only");
+  assert.equal(translateEn("stream.focus.tags.label"), "Around only by tag");
+  assert.equal(translateEn("stream.focus.clear.label"), "Clear around-only");
+  assert.equal(translateEn("board.replay.readOnly"), "Follow history (read-only)");
+  assert.equal(translateEn("stream.meta.branch", { count: 1 }), " · Branches: 1");
+  assert.equal(
+    t("capture.hint.default.compact"),
+    " · URLは出典URLに · スクショはファイル選択 · タグは任意",
+  );
+
+  const jaValues = Object.values(ja).join("\n");
+  for (const old of [
+    /未配(?!置)/u,
+    /掲載/u,
+    /ボード済/u,
+    /配置済(?!み)/u,
+    /タイムライン/u,
+    /埋める/u,
+    /ラベル/u,
+    /成否/u,
+    /未検(?!証)/u,
+    /手がかり/u,
+    /視点/u,
+    /一周/u,
+    /もう一周/u,
+    /枝\{/u,
+    /未定着/u,
+    /題名/u,
+    /本文/u,
+    /簡易編集/u,
+    /カード編集/u,
+    /糊付け/u,
+    /OGPから/u,
+    /の画像/u,
+    /出典に/u,
+    /出典を開く/u,
+  ]) {
+    assert.doesNotMatch(jaValues, old);
+  }
+});
+
 test("URL language selection accepts only ja and en, defaulting to Japanese", () => {
   for (const [search, expected] of [
     ["", "ja"],
@@ -278,7 +364,7 @@ test("English catalog uses glossary wording and literal typed parameters", () =>
   for (const title of ["<img src=x>", "$& {title}", "", "日本語"]) {
     assert.equal(
       translate("imageOverlay.dialog.label", { title }),
-      `Image for ${title}`,
+      `Screenshot for ${title}`,
     );
     assert.equal(
       translate("project.history.cardAdded", { title }),

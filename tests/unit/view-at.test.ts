@@ -217,7 +217,7 @@ test("replaySteps include link connect and label edits", () => {
   if (!labels.includes("糸 · 接続")) {
     throw new Error(`missing link connect step: ${labels}`);
   }
-  if (!labels.includes("ラベル · 同一人物？")) {
+  if (!labels.includes("ひとこと · 同一人物？")) {
     throw new Error(`missing link label step: ${labels}`);
   }
 });
@@ -332,7 +332,7 @@ test("demo births separate connect from label, and keep card add+place", () => {
   const connects = labels.filter((label) =>
     label === "糸 · 接続" || label === "糸 · 要検討"
   );
-  const linkLabels = labels.filter((label) => label.startsWith("ラベル ·"));
+  const linkLabels = labels.filter((label) => label.startsWith("ひとこと ·"));
   if (adds.length !== 5) {
     throw new Error(`expected 5 card adds, got ${adds.length}: ${labels}`);
   }
@@ -355,7 +355,7 @@ test("demo births separate connect from label, and keep card add+place", () => {
   if (afterConnect.links.some((link) => link.label)) {
     throw new Error("link must have no label right after connect step");
   }
-  const firstLabel = steps.find((step) => step.label.startsWith("ラベル ·"))!;
+  const firstLabel = steps.find((step) => step.label.startsWith("ひとこと ·"))!;
   const afterLabel = viewThrough(demo, firstLabel.through);
   if (!afterLabel.links.some((link) => link.label)) {
     throw new Error("label step must attach a link label");
