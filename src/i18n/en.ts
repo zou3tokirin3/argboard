@@ -218,7 +218,7 @@ export const en = {
   "cardRole.thought.tip": "Type · Thought (hypotheses and interpretations)",
   "thoughtOutcome.open.tip": "Verdict · Untested (not yet confirmed)",
   "thoughtOutcome.held.tip": "Verdict · Accepted (considered likely)",
-  "thoughtOutcome.failed.tip": "Verdict · Rejected (dismissed)",
+  "thoughtOutcome.failed.tip": "Verdict · Rejected (not considered likely)",
   "thoughtOutcome.field.label": "Verdict",
   "thoughtOutcome.field.group": "Verdict",
   "thoughtOutcome.clear.tip": "Verdict · Clear {label}",

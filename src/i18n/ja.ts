@@ -131,7 +131,7 @@ export const ja = {
   "stream.role.label": "種別",
   "stream.role.tip": "種別 · クリックで すべて → 発見 → 考察",
   "stream.outcome.label": "判定",
-  "stream.outcome.tip": "判定 · クリックで すべて ↔ 未検証",
+  "stream.outcome.tip": "判定 · クリックで「すべて ↔ 未検証」を切り替え",
   "stream.outcome.open": "未検証",
   "stream.when.label": "作中",
   "stream.when.tip":
@@ -214,7 +214,7 @@ export const ja = {
   "cardRole.thought.tip": "種別 · 考察（仮説・解釈）",
   "thoughtOutcome.open.tip": "判定 · 未検証（まだ確定していない）",
   "thoughtOutcome.held.tip": "判定 · 採用（有力と判断）",
-  "thoughtOutcome.failed.tip": "判定 · 棄却（却下）",
+  "thoughtOutcome.failed.tip": "判定 · 棄却（有力ではないと判断）",
   "thoughtOutcome.field.label": "判定",
   "thoughtOutcome.field.group": "判定",
   "thoughtOutcome.clear.tip": "判定 · {label}を外す",

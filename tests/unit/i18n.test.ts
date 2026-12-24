@@ -259,7 +259,8 @@ test("glossary screen wording is applied to both catalogs", () => {
     "判定 · 未検証（まだ確定していない）",
   );
   assert.equal(t("thoughtOutcome.held.tip"), "判定 · 採用（有力と判断）");
-  assert.equal(t("thoughtOutcome.failed.tip"), "判定 · 棄却（却下）");
+  assert.equal(t("stream.outcome.tip"), "判定 · クリックで「すべて ↔ 未検証」を切り替え");
+  assert.equal(t("thoughtOutcome.failed.tip"), "判定 · 棄却（有力ではないと判断）");
   assert.equal(
     t("thoughtOutcome.clear.tip", { label: "採用" }),
     "判定 · 採用を外す",
@@ -302,7 +303,7 @@ test("glossary screen wording is applied to both catalogs", () => {
   );
   assert.equal(
     translateEn("thoughtOutcome.failed.tip"),
-    "Verdict · Rejected (dismissed)",
+    "Verdict · Rejected (not considered likely)",
   );
   assert.equal(
     translateEn("thoughtOutcome.clear.tip", { label: "Accepted" }),
