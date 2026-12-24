@@ -250,6 +250,54 @@ async function inspectSelectedRow(
   }, cardId);
 }
 
+async function inspectThoughtRow(page: Page, cardId: string) {
+  return page.evaluate((id) => {
+    const row = document.querySelector(
+      `[data-testid="stream-card"][data-card-id="${id}"] .stream-card__meta-row`,
+    );
+    const field = row?.querySelector(".inspector__outcome");
+    const firstButton = field?.querySelector(
+      ".inspector__outcome-toggle-btn",
+    );
+    const openButton = row?.querySelector('[data-testid="stream-outcome-open"]');
+    const openText = openButton?.querySelector(".icon-labeled-btn__text");
+    const roleToggle = row?.querySelector(".inspector__size-toggle");
+    const status = row?.querySelector(".stream-card__status");
+    const deleteButton = row?.querySelector('[data-testid="stream-card-delete"]');
+    if (
+      !row ||
+      !field ||
+      !firstButton ||
+      !openButton ||
+      !openText ||
+      !roleToggle ||
+      !status ||
+      !deleteButton
+    ) {
+      throw new Error("thought row parts are missing");
+    }
+    const centerY = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      return r.top + r.height / 2;
+    };
+    const buttonRect = openButton.getBoundingClientRect();
+    const textRect = openText.getBoundingClientRect();
+    const deleteRect = deleteButton.getBoundingClientRect();
+    return {
+      outcomeOffsetLeft:
+        firstButton.getBoundingClientRect().left -
+        field.getBoundingClientRect().left,
+      openLabelFits:
+        textRect.left >= buttonRect.left - 0.5 &&
+        textRect.right <= buttonRect.right + 0.5,
+      roleCenterY: centerY(roleToggle),
+      statusCenterY: centerY(status),
+      deleteCenterY: centerY(deleteButton),
+      deleteVisible: deleteRect.width > 0 && deleteRect.height > 0,
+    };
+  }, cardId);
+}
+
 async function expectSelectedRowFits(
   page: Page,
   cardId: string,
@@ -363,6 +411,13 @@ for (const screen of [
           '[data-testid="stream-card"][data-card-id="b"] [data-testid="stream-outcome-open"]',
         ),
       ).toBeVisible();
+      const thought = await inspectThoughtRow(page, "b");
+      expect(thought.outcomeOffsetLeft).toBeLessThanOrEqual(4);
+      expect(thought.openLabelFits).toBe(true);
+      expect(thought.deleteVisible).toBe(true);
+      expect(
+        Math.abs(thought.deleteCenterY - thought.statusCenterY),
+      ).toBeLessThanOrEqual(2);
 
       await selectCardInLog(page, "c");
       await expectSelectedRowFits(page, "c", "Day1 09:00〜10:00");
@@ -473,6 +528,15 @@ for (const screen of [
       ] as const) {
         await selectCardInLog(page, cardId);
         await expectSelectedRowFits(page, cardId, story, 0);
+        if (cardId === "b") {
+          const thought = await inspectThoughtRow(page, "b");
+          expect(thought.outcomeOffsetLeft).toBeLessThanOrEqual(4);
+          expect(thought.openLabelFits).toBe(true);
+          expect(thought.deleteVisible).toBe(true);
+          expect(
+            Math.abs(thought.deleteCenterY - thought.roleCenterY),
+          ).toBeLessThanOrEqual(4);
+        }
       }
     });
   });
@@ -549,6 +613,24 @@ test("1400x900: PC selected log card keeps the one-line layout", async ({
       expect(layout.toolsWrap).toBe("nowrap");
       expect(Math.abs(layout.timeCenter - layout.toolsCenter)).toBeLessThan(16);
       expect(layout.rowHeight).toBeLessThanOrEqual(64);
+
+      await page.evaluate(() => {
+        const api = (globalThis as unknown as { __argboardTest: TestApi })
+          .__argboardTest;
+        api.selectSingleCard("b");
+      });
+      const thoughtRow = page.locator(
+        '[data-testid="stream-card"][data-card-id="b"]',
+      );
+      await expect(thoughtRow).toHaveClass(/is-selected/);
+      await expectSelectedRowFits(page, "b", null, 0);
+      const thought = await inspectThoughtRow(page, "b");
+      expect(thought.outcomeOffsetLeft).toBeLessThanOrEqual(4);
+      expect(thought.openLabelFits).toBe(true);
+      expect(thought.deleteVisible).toBe(true);
+      expect(
+        Math.abs(thought.deleteCenterY - thought.roleCenterY),
+      ).toBeLessThanOrEqual(4);
     } finally {
       await context.close();
     }

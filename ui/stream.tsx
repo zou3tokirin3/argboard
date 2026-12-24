@@ -524,18 +524,20 @@ function StreamCardRow(props: StreamCardRowProps) {
                   }}
                 />
               ) : null}
-              <span class="stream-card__status">{status}</span>
-              <button
-                type="button"
-                class="stream-card__delete-inline"
-                data-testid="stream-card-delete"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void removeCard(card.id);
-                }}
-              >
-                {t("stream.delete.label")}
-              </button>
+              <span class="stream-card__meta-tail">
+                <span class="stream-card__status">{status}</span>
+                <button
+                  type="button"
+                  class="stream-card__delete-inline"
+                  data-testid="stream-card-delete"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    void removeCard(card.id);
+                  }}
+                >
+                  {t("stream.delete.label")}
+                </button>
+              </span>
             </span>
           ) : (
             <span class="stream-card__meta-label">
