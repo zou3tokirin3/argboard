@@ -11,14 +11,95 @@ export function hasStoryWhen(card: StoryWhenFields): boolean {
 
 /**
  * Short label for stream / lists.
- * Point: `12:34` · Span: `12:34–20min` · End-only: `–2:00` · Duration-only: `20min`
+ * Point: `12:34` · Span: `12:34〜20min` · End-only: `〜2:00` · Duration-only: `20min`
  */
 export function formatStoryWhenLabel(card: StoryWhenFields): string {
   const when = card.storyWhen?.trim() ?? "";
   const until = card.storyUntil?.trim() ?? "";
-  if (when && until) return `${when}–${until}`;
-  if (until) return `–${until}`;
+  if (when && until) return `${when}〜${until}`;
+  if (until) return `〜${until}`;
   return when;
+}
+
+/** One-field text for the capture / inspector story-time input. */
+export function formatStoryWhenInput(card: StoryWhenFields): string {
+  return formatStoryWhenLabel(card);
+}
+
+const RANGE_MARK = /[〜～~]/;
+const CLOCK = /(?:翌)?\d{1,2}[:：]\d{2}/;
+
+function isoDateHyphenIndexes(text: string): Set<number> {
+  const indexes = new Set<number>();
+  const re = /\d{4}-\d{1,2}-\d{1,2}/g;
+  for (const match of text.matchAll(re)) {
+    const start = match.index ?? 0;
+    const value = match[0];
+    for (let i = 0; i < value.length; i += 1) {
+      if (value[i] === "-") indexes.add(start + i);
+    }
+  }
+  return indexes;
+}
+
+function hasClock(text: string): boolean {
+  return CLOCK.test(text);
+}
+
+/**
+ * Read one free-text field into storyWhen / storyUntil.
+ * Range marks: 〜 ～ ~. Hyphen / en dash split only between clock times.
+ * Date hyphens and slashes (2026-03-05, 3/5) stay inside one value.
+ */
+export function parseStoryWhenInput(raw: string): {
+  storyWhen: string;
+  storyUntil: string;
+} {
+  const text = raw.trim();
+  if (!text) return { storyWhen: "", storyUntil: "" };
+
+  const leading = text.match(/^[〜～~]\s*(.*)$/u);
+  if (leading) {
+    return { storyWhen: "", storyUntil: leading[1]!.trim() };
+  }
+
+  const mark = text.search(RANGE_MARK);
+  if (mark >= 0) {
+    return {
+      storyWhen: text.slice(0, mark).trim(),
+      storyUntil: text.slice(mark + 1).trim(),
+    };
+  }
+
+  const dateHyphens = isoDateHyphenIndexes(text);
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (ch !== "-" && ch !== "–") continue;
+    if (dateHyphens.has(i)) continue;
+    const left = text.slice(0, i).trim();
+    const right = text.slice(i + 1).trim();
+    if (!left || !right) continue;
+    if (hasClock(left) && hasClock(right)) {
+      return { storyWhen: left, storyUntil: right };
+    }
+  }
+
+  return { storyWhen: text, storyUntil: "" };
+}
+
+/** Keep saved pair when the one-field text is still the loaded display. */
+export function storyWhenFieldsFromInput(
+  raw: string,
+  saved: StoryWhenFields,
+): { storyWhen: string; storyUntil: string } {
+  const loaded = formatStoryWhenInput(saved);
+  if (raw.trim() === loaded) {
+    return {
+      storyWhen: saved.storyWhen?.trim() ?? "",
+      storyUntil: saved.storyUntil?.trim() ?? "",
+    };
+  }
+  return parseStoryWhenInput(raw);
 }
 
 export type StorySortKey = {

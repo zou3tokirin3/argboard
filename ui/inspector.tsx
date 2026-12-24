@@ -45,6 +45,10 @@ import {
   viewProject,
 } from "./state.ts";
 import {
+  formatStoryWhenInput,
+  storyWhenFieldsFromInput,
+} from "./story-when.ts";
+import {
   attachTag,
   buildTagSuggestions,
   collectTagUsage,
@@ -452,9 +456,7 @@ function InspectorEditor() {
   const [ogpFetching, setOgpFetching] = useState(false);
   const [ogpImage, setOgpImage] = useState<string | null>(null);
   const pendingOgpImageRef = useRef<string | null | undefined>(undefined);
-  const [storyWhen, setStoryWhen] = useState("");
-  const [storyUntil, setStoryUntil] = useState("");
-  const [storyOpen, setStoryOpen] = useState(false);
+  const [storyText, setStoryText] = useState("");
   const [imageOpen, setImageOpen] = useState(false);
   const labelProps = useLinkLabelDraft(link, replaying);
   const titleRef = useRef<HTMLInputElement>(null);
@@ -464,8 +466,7 @@ function InspectorEditor() {
     title: "",
     body: "",
     url: "",
-    storyWhen: "",
-    storyUntil: "",
+    storyText: "",
   });
   const composingRef = useRef(false);
   type Field = keyof typeof fieldsRef.current;
@@ -474,8 +475,7 @@ function InspectorEditor() {
     title: setTitle,
     body: setBody,
     url: setUrl,
-    storyWhen: setStoryWhen,
-    storyUntil: setStoryUntil,
+    storyText: setStoryText,
   };
 
   const singleCardEditId = !link && multiIds.length <= 1 ? card?.id : undefined;
@@ -483,7 +483,7 @@ function InspectorEditor() {
   // Tracks which fields the inspector itself has modified since the last card load.
   // Only dirty fields are written back, so external edits (e.g. from the log) are never overwritten.
   const dirtyFieldsRef = useRef(
-    new Set<"title" | "body" | "url" | "storyWhen" | "storyUntil">(),
+    new Set<"title" | "body" | "url" | "storyText">(),
   );
 
   const saveCardFields = useCallback(async (id: string, field?: Field) => {
@@ -497,10 +497,31 @@ function InspectorEditor() {
       const value = fieldsRef.current[key];
       const changed = value !== startsRef.current[key];
       delete startsRef.current[key];
-      if (changed && value !== (current[key] ?? "")) patch[key] = value;
-      const next = changed ? value : (current[key] ?? "");
-      fieldsRef.current[key] = next;
-      setters[key](next);
+      if (key === "storyText") {
+        const nextFields = changed
+          ? storyWhenFieldsFromInput(value, current)
+          : {
+              storyWhen: current.storyWhen?.trim() ?? "",
+              storyUntil: current.storyUntil?.trim() ?? "",
+            };
+        if (changed) {
+          if (nextFields.storyWhen !== (current.storyWhen ?? "")) {
+            patch.storyWhen = nextFields.storyWhen;
+          }
+          if (nextFields.storyUntil !== (current.storyUntil ?? "")) {
+            patch.storyUntil = nextFields.storyUntil;
+          }
+        }
+        const nextText = formatStoryWhenInput(changed ? nextFields : current);
+        fieldsRef.current.storyText = nextText;
+        setStoryText(nextText);
+        continue;
+      }
+      const cardKey = key as "title" | "body" | "url";
+      if (changed && value !== (current[cardKey] ?? "")) patch[cardKey] = value;
+      const next = changed ? value : (current[cardKey] ?? "");
+      fieldsRef.current[cardKey] = next;
+      setters[cardKey](next);
     }
     if (!field && pendingOgpImageRef.current !== undefined) {
       patch.ogpImage = pendingOgpImageRef.current;
@@ -577,21 +598,25 @@ function InspectorEditor() {
         title: card?.title ?? "",
         body: card?.body ?? "",
         url: card?.url ?? "",
-        storyWhen: card?.storyWhen ?? "",
-        storyUntil: card?.storyUntil ?? "",
+        storyText: formatStoryWhenInput(card ?? {}),
       };
       setTitle(card?.title ?? "");
       setBody(card?.body ?? "");
       setUrl(card?.url ?? "");
       setOgpImage(card?.ogpImage ?? null);
-      setStoryWhen(card?.storyWhen ?? "");
-      setStoryUntil(card?.storyUntil ?? "");
+      setStoryText(fieldsRef.current.storyText);
     } else {
       // Card data changed externally (e.g. from the log) — sync only non-dirty fields.
       for (const key of Object.keys(setters) as Field[]) {
         if (dirtyFieldsRef.current.has(key)) continue;
-        fieldsRef.current[key] = card?.[key] ?? "";
-        setters[key](fieldsRef.current[key]);
+        if (key === "storyText") {
+          fieldsRef.current.storyText = formatStoryWhenInput(card ?? {});
+          setStoryText(fieldsRef.current.storyText);
+          continue;
+        }
+        const cardKey = key as "title" | "body" | "url";
+        fieldsRef.current[cardKey] = card?.[cardKey] ?? "";
+        setters[cardKey](fieldsRef.current[cardKey]);
       }
     }
   }, [
@@ -850,51 +875,21 @@ function InspectorEditor() {
         />
       ) : null}
       <TagField cardId={card.id} tags={card.tags} disabled={replaying} />
-      <div
-        class={`inspector__field${
-          storyWhen.trim() || storyUntil.trim() || storyOpen ? "" : " is-empty"
-        }`}
-      >
-        <span
-          class={
-            storyWhen.trim() || storyUntil.trim() || storyOpen
-              ? undefined
-              : "inspector__sr-only"
-          }
-        >
+      <div class={`inspector__field${storyText.trim() ? "" : " is-empty"}`}>
+        <span class={storyText.trim() ? undefined : "inspector__sr-only"}>
           {t("stream.storyWhen.label")}
         </span>
         <div class="inspector__story-when-row">
           <input
             type="text"
             data-testid="inspector-story-when"
-            value={storyWhen}
-            placeholder={
-              storyWhen.trim() || storyUntil.trim() || storyOpen
-                ? t("inspector.storyWhen.placeholder")
-                : t("inspector.storyWhen.empty")
-            }
+            value={storyText}
+            placeholder={t("inspector.storyWhen.placeholder")}
             disabled={replaying}
-            aria-label={t("capture.storyWhen.label")}
-            {...fieldHandlers("storyWhen")}
-            onFocus={() => setStoryOpen(true)}
+            aria-label={t("capture.storyTime.label")}
+            autocomplete="off"
+            {...fieldHandlers("storyText")}
           />
-          {storyWhen.trim() || storyUntil.trim() || storyOpen ? (
-            <>
-              <span class="inspector__story-when-sep" aria-hidden="true">
-                〜
-              </span>
-              <input
-                type="text"
-                data-testid="inspector-story-until"
-                value={storyUntil}
-                placeholder={t("inspector.storyUntil.placeholder")}
-                disabled={replaying}
-                aria-label={t("capture.storyUntil.label")}
-                {...fieldHandlers("storyUntil")}
-              />
-            </>
-          ) : null}
         </div>
       </div>
       <label class={`inspector__field${url.trim() ? "" : " is-empty"}`}>

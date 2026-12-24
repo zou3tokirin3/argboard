@@ -142,6 +142,7 @@ test("markdown export uses screen words and omits coordinates and image ids", ()
   assert.match(markdown, /subgraph f0\["枠: 駅前・ポスター周辺"\]/);
   assert.match(markdown, /要検討: 日付が合わない/);
   assert.match(markdown, /作中時間: Day1 08:30/);
+  assert.match(markdown, /作中時間: Day1 13:00〜14:00/);
   assert.match(markdown, /発見元: 駅前のポスター/);
   assert.match(markdown, /画像は含みません。/);
   assert.doesNotMatch(markdown, /held|contradicts|foundVia|"x":/);

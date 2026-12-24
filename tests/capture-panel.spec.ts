@@ -41,11 +41,13 @@ test("capture panel shows story-time label and one image entry", async ({
     await page.goto(`${origin}/?test=1`);
     await page.waitForSelector('[data-testid="capture-input"]');
 
-    await expect(page.locator(".capture__story-label")).toHaveText(
-      "作中の時間",
-    );
     await expect(page.getByTestId("capture-story-when")).toBeVisible();
-    await expect(page.getByTestId("capture-story-until")).toBeVisible();
+    await expect(page.getByTestId("capture-story-when")).toHaveAttribute(
+      "placeholder",
+      "作中時間 例 8:30〜13:00",
+    );
+    await expect(page.getByTestId("capture-story-until")).toHaveCount(0);
+    await expect(page.getByTestId("capture-story-toggle")).toHaveCount(0);
     await expect(page.getByTestId("capture-image-slot")).toHaveCount(1);
     await expect(page.getByTestId("capture-image-pick")).toHaveCount(0);
     await expect(page.locator(".capture kbd")).toHaveCount(0);

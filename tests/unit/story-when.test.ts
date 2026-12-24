@@ -5,7 +5,13 @@ import {
   parseProjectJson,
   viewThrough,
 } from "../../ui/project.ts";
-import { formatStoryWhenLabel, hasStoryWhen } from "../../ui/story-when.ts";
+import {
+  formatStoryWhenInput,
+  formatStoryWhenLabel,
+  hasStoryWhen,
+  parseStoryWhenInput,
+  storyWhenFieldsFromInput,
+} from "../../ui/story-when.ts";
 
 test("parseProjectJson roundtrips card.storyWhen and storyUntil", () => {
   const card = {
@@ -143,11 +149,60 @@ test("hasStoryWhen and formatStoryWhenLabel cover point and span", () => {
   }
   if (
     formatStoryWhenLabel({ storyWhen: "12:34", storyUntil: "20min" }) !==
-      "12:34–20min"
+      "12:34〜20min"
   ) {
     throw new Error("span label");
   }
-  if (formatStoryWhenLabel({ storyUntil: "2:00" }) !== "–2:00") {
+  if (formatStoryWhenLabel({ storyUntil: "2:00" }) !== "〜2:00") {
     throw new Error("end-only label");
+  }
+});
+
+test("parseStoryWhenInput splits ranges and keeps dates intact", () => {
+  const cases: Array<
+    [string, { storyWhen: string; storyUntil: string }]
+  > = [
+    ["8:30", { storyWhen: "8:30", storyUntil: "" }],
+    ["8:30〜13:00", { storyWhen: "8:30", storyUntil: "13:00" }],
+    ["8:30～13:00", { storyWhen: "8:30", storyUntil: "13:00" }],
+    ["8:30~13:00", { storyWhen: "8:30", storyUntil: "13:00" }],
+    ["8:30-13:00", { storyWhen: "8:30", storyUntil: "13:00" }],
+    ["8:30–13:00", { storyWhen: "8:30", storyUntil: "13:00" }],
+    ["8:30 - 13:00", { storyWhen: "8:30", storyUntil: "13:00" }],
+    ["〜翌2:00", { storyWhen: "", storyUntil: "翌2:00" }],
+    ["~翌2:00", { storyWhen: "", storyUntil: "翌2:00" }],
+    ["2026-03-05", { storyWhen: "2026-03-05", storyUntil: "" }],
+    ["3/5", { storyWhen: "3/5", storyUntil: "" }],
+    ["2026-03-05 8:30-13:00", { storyWhen: "2026-03-05 8:30", storyUntil: "13:00" }],
+    ["3/5 8:30〜13:00", { storyWhen: "3/5 8:30", storyUntil: "13:00" }],
+    ["朝〜夜", { storyWhen: "朝", storyUntil: "夜" }],
+  ];
+  for (const [raw, expected] of cases) {
+    const parsed = parseStoryWhenInput(raw);
+    if (
+      parsed.storyWhen !== expected.storyWhen ||
+      parsed.storyUntil !== expected.storyUntil
+    ) {
+      throw new Error(
+        `${raw} => ${JSON.stringify(parsed)} != ${JSON.stringify(expected)}`,
+      );
+    }
+  }
+});
+
+test("storyWhenFieldsFromInput keeps saved values that contain separators", () => {
+  const saved = { storyWhen: "8:30〜13:00", storyUntil: "" };
+  const kept = storyWhenFieldsFromInput(formatStoryWhenInput(saved), saved);
+  if (kept.storyWhen !== "8:30〜13:00" || kept.storyUntil !== "") {
+    throw new Error(`roundtrip broke saved separator: ${JSON.stringify(kept)}`);
+  }
+  const edited = storyWhenFieldsFromInput("8:30〜14:00", saved);
+  if (edited.storyWhen !== "8:30" || edited.storyUntil !== "14:00") {
+    throw new Error(`edit must parse: ${JSON.stringify(edited)}`);
+  }
+  const span = { storyWhen: "8:30", storyUntil: "13:00" };
+  const same = storyWhenFieldsFromInput("8:30〜13:00", span);
+  if (same.storyWhen !== "8:30" || same.storyUntil !== "13:00") {
+    throw new Error(`unchanged span must stay: ${JSON.stringify(same)}`);
   }
 });

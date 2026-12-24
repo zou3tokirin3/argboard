@@ -354,7 +354,7 @@ for (const screen of [
   }) => {
     await withPhone(browser, screen, async (page) => {
       await selectCardInLog(page, "a");
-      await expectSelectedRowFits(page, "a", "Day1 08:30–13:00");
+      await expectSelectedRowFits(page, "a", "Day1 08:30〜13:00");
 
       await selectCardInLog(page, "b");
       await expectSelectedRowFits(page, "b", null);
@@ -365,7 +365,7 @@ for (const screen of [
       ).toBeVisible();
 
       await selectCardInLog(page, "c");
-      await expectSelectedRowFits(page, "c", "Day1 09:00–10:00");
+      await expectSelectedRowFits(page, "c", "Day1 09:00〜10:00");
       await expect(
         page.locator(
           '[data-testid="stream-card"][data-card-id="c"] [data-testid="stream-branch-toggle"]',
@@ -467,9 +467,9 @@ for (const screen of [
   }) => {
     await withDesktop(browser, screen, async (page) => {
       for (const [cardId, story] of [
-        ["a", "Day1 08:30–13:00"],
+        ["a", "Day1 08:30〜13:00"],
         ["b", null],
-        ["c", "Day1 09:00–10:00"],
+        ["c", "Day1 09:00〜10:00"],
       ] as const) {
         await selectCardInLog(page, cardId);
         await expectSelectedRowFits(page, cardId, story, 0);
@@ -497,7 +497,7 @@ test("740x360: selecting a placed card from the log does not freeze the page", a
     await page.getByTestId("side-open").tap();
     await expect(page.getByTestId("side-close")).toBeVisible();
     await row.scrollIntoViewIfNeeded();
-    await expectSelectedRowFits(page, "a", "Day1 08:30–13:00");
+    await expectSelectedRowFits(page, "a", "Day1 08:30〜13:00");
   });
 });
 

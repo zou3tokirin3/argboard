@@ -1,28 +1,24 @@
 import { type ParsedCapture, parseCaptureLine } from "./capture-notation.ts";
+import { parseStoryWhenInput } from "./story-when.ts";
 
-function readCaptureStoryWhen(): string | undefined {
+function readCaptureStoryFields(): {
+  storyWhen?: string;
+  storyUntil?: string;
+} {
   const el = document.querySelector<HTMLInputElement>(
     '[data-testid="capture-story-when"]',
   );
-  const when = el?.value?.trim();
-  return when || undefined;
-}
-
-function readCaptureStoryUntil(): string | undefined {
-  const el = document.querySelector<HTMLInputElement>(
-    '[data-testid="capture-story-until"]',
-  );
-  const until = el?.value?.trim();
-  return until || undefined;
+  const parsed = parseStoryWhenInput(el?.value ?? "");
+  return {
+    ...(parsed.storyWhen ? { storyWhen: parsed.storyWhen } : {}),
+    ...(parsed.storyUntil ? { storyUntil: parsed.storyUntil } : {}),
+  };
 }
 
 function withStoryFields(parsed: ParsedCapture): ParsedCapture {
-  const storyWhen = readCaptureStoryWhen();
-  const storyUntil = readCaptureStoryUntil();
   return {
     ...parsed,
-    ...(storyWhen ? { storyWhen } : {}),
-    ...(storyUntil ? { storyUntil } : {}),
+    ...readCaptureStoryFields(),
   };
 }
 
@@ -47,8 +43,4 @@ export function clearCaptureDraft(): void {
     '[data-testid="capture-story-when"]',
   );
   if (when) when.value = "";
-  const until = document.querySelector<HTMLInputElement>(
-    '[data-testid="capture-story-until"]',
-  );
-  if (until) until.value = "";
 }

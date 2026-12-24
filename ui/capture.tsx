@@ -8,6 +8,7 @@ import { useCompactChromeHints } from "./compact-chrome.ts";
 import { DigShovelIcon, DigStopButton } from "./digging-controls.tsx";
 import { IconTip } from "./icon-tip.tsx";
 import {
+  ClockIcon,
   CornerDownLeftIcon,
   KeyIcon,
   PlusIcon,
@@ -23,6 +24,7 @@ import {
   writeStoredPreviewHeight,
 } from "./image-preview-height.ts";
 import { isLocalMediaRef } from "./media.ts";
+import { useNarrowScreen } from "./narrow-screen.ts";
 import {
   addCard,
   clearExploreImageDraft,
@@ -45,8 +47,20 @@ import {
   startDigging,
   stopDigging,
 } from "./state.ts";
+import {
+  formatStoryWhenInput,
+  formatStoryWhenLabel,
+  parseStoryWhenInput,
+} from "./story-when.ts";
 import { collectTagUsage, normalizeTag } from "./tags.ts";
 import { useMediaUrl } from "./use-media-url.ts";
+
+function isImeEnter(event: KeyboardEvent, composing: boolean): boolean {
+  return (
+    event.key === "Enter" &&
+    (event.isComposing || event.keyCode === 229 || composing)
+  );
+}
 
 const HISTORY_KEY = "argboard.captureHistory";
 const HISTORY_MAX = 50;
@@ -388,9 +402,26 @@ function ExploreImageStaging(props: {
   const draft = exploreImageDraft.value;
   const replaying = isReplaying.value;
   const titleRef = useRef<HTMLInputElement>(null);
+  const composingRef = useRef(false);
+  const [storyText, setStoryText] = useState(() =>
+    formatStoryWhenInput({
+      storyWhen: draft?.storyWhen,
+      storyUntil: draft?.storyUntil,
+    }),
+  );
 
   useEffect(() => {
     titleRef.current?.focus();
+  }, [draft?.previewUrl]);
+
+  useEffect(() => {
+    if (!draft) return;
+    setStoryText(
+      formatStoryWhenInput({
+        storyWhen: draft.storyWhen,
+        storyUntil: draft.storyUntil,
+      }),
+    );
   }, [draft?.previewUrl]);
 
   if (!draft) return null;
@@ -413,6 +444,10 @@ function ExploreImageStaging(props: {
   }
 
   function onStagingKeyDown(event: KeyboardEvent) {
+    if (isImeEnter(event, composingRef.current)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       void commitStaging();
@@ -425,6 +460,15 @@ function ExploreImageStaging(props: {
       data-testid="capture-image-staging"
       onSubmit={submit}
       onKeyDown={onStagingKeyDown}
+      onCompositionStart={() => {
+        composingRef.current = true;
+      }}
+      onCompositionEnd={() => {
+        composingRef.current = true;
+        window.setTimeout(() => {
+          composingRef.current = false;
+        }, 0);
+      }}
     >
       <div class="capture-image-staging__preview">
         <img
@@ -468,30 +512,28 @@ function ExploreImageStaging(props: {
         />
       </div>
       <div class="capture-compose__meta">
-        <input
-          type="text"
-          class="capture-compose__story-when"
-          data-testid="capture-image-staging-story-when"
-          value={draft.storyWhen}
-          placeholder={t("capture.storyWhen.placeholder")}
-          disabled={replaying}
-          aria-label={t("capture.storyWhen.label")}
-          onInput={(event) =>
-            patchExploreImageDraft({ storyWhen: event.currentTarget.value })
-          }
-        />
-        <input
-          type="text"
-          class="capture-compose__story-until"
-          data-testid="capture-image-staging-story-until"
-          value={draft.storyUntil}
-          placeholder={t("capture.storyUntil.placeholder")}
-          disabled={replaying}
-          aria-label={t("capture.storyUntil.label")}
-          onInput={(event) =>
-            patchExploreImageDraft({ storyUntil: event.currentTarget.value })
-          }
-        />
+        <label class="capture-compose__story">
+          <ClockIcon />
+          <input
+            type="text"
+            class="capture-compose__story-when"
+            data-testid="capture-image-staging-story-when"
+            value={storyText}
+            placeholder={t("capture.storyTime.placeholder")}
+            disabled={replaying}
+            aria-label={t("capture.storyTime.label")}
+            autocomplete="off"
+            onInput={(event) => {
+              const next = event.currentTarget.value;
+              setStoryText(next);
+              const parsed = parseStoryWhenInput(next);
+              patchExploreImageDraft({
+                storyWhen: parsed.storyWhen,
+                storyUntil: parsed.storyUntil,
+              });
+            }}
+          />
+        </label>
         <input
           type="url"
           class="capture-compose__url"
@@ -727,11 +769,14 @@ export function Capture(props: { wide?: boolean }) {
     diggingCardId.value === captureSourceCard?.id &&
     !inCompose;
   const input = useRef<HTMLInputElement>(null);
-  const storyWhenInput = useRef<HTMLInputElement>(null);
-  const storyUntilInput = useRef<HTMLInputElement>(null);
+  const storyInput = useRef<HTMLInputElement>(null);
+  const composingRef = useRef(false);
+  const narrow = useNarrowScreen();
   const [history, setHistory] = useState(readHistory);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [storyText, setStoryText] = useState("");
+  const [storyOpen, setStoryOpen] = useState(false);
   const draftRef = useRef("");
 
   // Pre-fill input with parent title prefix when digging starts or switches card.
@@ -750,11 +795,11 @@ export function Capture(props: { wide?: boolean }) {
   }
 
   function getStoryWhen(): string {
-    return storyWhenInput.current?.value ?? "";
+    return parseStoryWhenInput(storyText).storyWhen;
   }
 
   function getStoryUntil(): string {
-    return storyUntilInput.current?.value ?? "";
+    return parseStoryWhenInput(storyText).storyUntil;
   }
 
   function showLine(line: string): void {
@@ -783,11 +828,12 @@ export function Capture(props: { wide?: boolean }) {
     const line = input.current?.value ?? "";
     const parsed = parseCaptureLine(line);
     if (!parsed) return;
-    const storyWhen = getStoryWhen().trim();
-    const storyUntil = getStoryUntil().trim();
+    const parsedStory = parseStoryWhenInput(storyText);
+    const storyWhen = parsedStory.storyWhen;
+    const storyUntil = parsedStory.storyUntil;
     const tags = selectedTags;
-    if (storyWhenInput.current) storyWhenInput.current.value = "";
-    if (storyUntilInput.current) storyUntilInput.current.value = "";
+    setStoryText("");
+    setStoryOpen(false);
     draftRef.current = "";
     if (captureSourceCard) {
       showLine(buildDigPrefix(captureSourceCard.title));
@@ -811,7 +857,17 @@ export function Capture(props: { wide?: boolean }) {
     });
   }
 
+  function onCaptureKeyDown(event: KeyboardEvent): void {
+    if (isImeEnter(event, composingRef.current)) {
+      event.preventDefault();
+    }
+  }
+
   function onHistoryKey(event: KeyboardEvent): void {
+    if (isImeEnter(event, composingRef.current)) {
+      event.preventDefault();
+      return;
+    }
     if (event.key === "Backspace" && captureSourceCard) {
       const prefix = buildDigPrefix(captureSourceCard.title);
       const current = (event.currentTarget as HTMLInputElement).value;
@@ -924,7 +980,22 @@ export function Capture(props: { wide?: boolean }) {
       ) : null}
       {!staging ? (
         <>
-          <form class="capture" onSubmit={submit}>
+          <form
+            class={`capture${narrow && storyOpen ? " is-story-open" : ""}${
+              narrow && !storyOpen && storyText.trim() ? " is-story-chip" : ""
+            }`}
+            onSubmit={submit}
+            onKeyDown={onCaptureKeyDown}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = true;
+              window.setTimeout(() => {
+                composingRef.current = false;
+              }, 0);
+            }}
+          >
             <span class="capture__plus" aria-hidden="true">
               <PlusIcon />
             </span>
@@ -954,48 +1025,77 @@ export function Capture(props: { wide?: boolean }) {
                 if (historyIndex >= 0) setHistoryIndex(-1);
               }}
             />
-            <div class="capture__story">
-              <span class="capture__story-label">
-                {t("capture.storyTime.label")}
-              </span>
-              <div class="capture__story-fields">
+            {narrow ? (
+              <button
+                type="button"
+                class={`capture__story-toggle${storyOpen ? " is-on" : ""}`}
+                data-testid="capture-story-toggle"
+                aria-expanded={storyOpen}
+                aria-controls="capture-story-when"
+                aria-label={t("capture.storyTime.label")}
+                title={t("capture.storyTime.label")}
+                disabled={replaying}
+                onClick={() => {
+                  setStoryOpen((open) => {
+                    const next = !open;
+                    if (next) {
+                      queueMicrotask(() => storyInput.current?.focus());
+                    }
+                    return next;
+                  });
+                }}
+              >
+                <ClockIcon />
+              </button>
+            ) : null}
+            {wide ? (
+              <CaptureImageSlot
+                disabled={replaying}
+                getDraftLine={getDraftLine}
+                getStoryWhen={getStoryWhen}
+                getStoryUntil={getStoryUntil}
+              />
+            ) : null}
+            <CaptureKeywordButton
+              active={Boolean(searchKeyword.value) || keywordEditing.value}
+              disabled={replaying}
+              onClick={() => {
+                keywordEditing.value = true;
+              }}
+            />
+            <div class="capture__story" hidden={narrow && !storyOpen}>
+              <label class="capture__story-field">
+                <ClockIcon />
                 <input
-                  ref={storyWhenInput}
+                  ref={storyInput}
+                  id="capture-story-when"
                   type="text"
                   class="capture__story-when"
                   data-testid="capture-story-when"
-                  aria-label={t("capture.storyWhen.label")}
+                  aria-label={t("capture.storyTime.label")}
                   autocomplete="off"
-                  placeholder={t("capture.storyWhen.placeholder")}
+                  placeholder={t("capture.storyTime.placeholder")}
                   disabled={replaying}
+                  value={storyText}
+                  onInput={(event) => setStoryText(event.currentTarget.value)}
                 />
-                <input
-                  ref={storyUntilInput}
-                  type="text"
-                  class="capture__story-until"
-                  data-testid="capture-story-until"
-                  aria-label={t("capture.storyUntil.label")}
-                  autocomplete="off"
-                  placeholder={t("capture.storyUntil.placeholder")}
-                  disabled={replaying}
-                />
-                {wide ? (
-                  <CaptureImageSlot
-                    disabled={replaying}
-                    getDraftLine={getDraftLine}
-                    getStoryWhen={getStoryWhen}
-                    getStoryUntil={getStoryUntil}
-                  />
-                ) : null}
-                <CaptureKeywordButton
-                  active={Boolean(searchKeyword.value) || keywordEditing.value}
-                  disabled={replaying}
-                  onClick={() => {
-                    keywordEditing.value = true;
-                  }}
-                />
-              </div>
+              </label>
             </div>
+            {narrow && !storyOpen && storyText.trim() ? (
+              <button
+                type="button"
+                class="capture__story-chip"
+                data-testid="capture-story-chip"
+                onClick={() => {
+                  setStoryOpen(true);
+                  queueMicrotask(() => storyInput.current?.focus());
+                }}
+              >
+                {t("capture.storyTime.chip", {
+                  label: formatStoryWhenLabel(parseStoryWhenInput(storyText)),
+                })}
+              </button>
+            ) : null}
             {/*
                 Multiple text fields disable implicit Enter-submit unless a
                 default submit button exists. Keep the 1-line Enter path.
