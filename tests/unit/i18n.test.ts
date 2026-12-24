@@ -252,6 +252,18 @@ test("glossary screen wording is applied to both catalogs", () => {
   assert.equal(t("inspector.link.unlabeled"), "（ひとことなし）");
   assert.equal(t("stream.outcome.label"), "判定");
   assert.equal(t("stream.outcome.open"), "未検証");
+  assert.equal(t("stream.filter.open"), "未検証のみ");
+  assert.equal(t("stream.outcome.tipLabel", { outcome: "採用" }), "判定 · 採用");
+  assert.equal(
+    t("thoughtOutcome.open.tip"),
+    "判定 · 未検証（まだ確定していない）",
+  );
+  assert.equal(t("thoughtOutcome.held.tip"), "判定 · 採用（有力と判断）");
+  assert.equal(t("thoughtOutcome.failed.tip"), "判定 · 棄却（却下）");
+  assert.equal(
+    t("thoughtOutcome.clear.tip", { label: "採用" }),
+    "判定 · 採用を外す",
+  );
   assert.equal(t("thoughtOutcome.field.label"), "判定");
   assert.equal(t("capture.input.label"), "新しいカード");
   assert.equal(t("stream.search.label"), "カードを検索");
@@ -275,6 +287,27 @@ test("glossary screen wording is applied to both catalogs", () => {
   assert.equal(t("stream.status.image"), "スクショ");
   assert.equal(t("imageOverlay.dialog.label", { title: "A" }), "A のスクショ");
   assert.equal(translateEn("stream.outcome.label"), "Verdict");
+  assert.equal(translateEn("stream.filter.open"), "Untested only");
+  assert.equal(
+    translateEn("stream.outcome.tipLabel", { outcome: "Accepted" }),
+    "Verdict · Accepted",
+  );
+  assert.equal(
+    translateEn("thoughtOutcome.open.tip"),
+    "Verdict · Untested (not yet confirmed)",
+  );
+  assert.equal(
+    translateEn("thoughtOutcome.held.tip"),
+    "Verdict · Accepted (considered likely)",
+  );
+  assert.equal(
+    translateEn("thoughtOutcome.failed.tip"),
+    "Verdict · Rejected (dismissed)",
+  );
+  assert.equal(
+    translateEn("thoughtOutcome.clear.tip", { label: "Accepted" }),
+    "Verdict · Clear Accepted",
+  );
   assert.equal(translateEn("inspector.label"), "Details");
   assert.equal(translateEn("stream.eyebrow"), "Follow history");
   assert.equal(translateEn("stream.focus.hops", { hops: 2 }), "Hops: 2");
@@ -318,6 +351,14 @@ test("glossary screen wording is applied to both catalogs", () => {
     /出典を開く/u,
   ]) {
     assert.doesNotMatch(jaValues, old);
+  }
+  for (const [key, value] of Object.entries(ja)) {
+    if (key === "cardRole.thought.tip") continue;
+    assert.doesNotMatch(value, /仮説|成否/u, key);
+  }
+  for (const [key, value] of Object.entries(en)) {
+    if (key === "cardRole.thought.tip") continue;
+    assert.doesNotMatch(value, /hypothes/i, key);
   }
 });
 
