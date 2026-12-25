@@ -1,33 +1,14 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page } from "@playwright/test";
+import { appServer, cacheExternal, test } from "./app-server";
 
 // 束1: スマホで記録欄を本当に押せる・Tab で記録欄まで届く・
 // 「気になる」の部品が来なくてもアプリが出る、を確かめる。
 
 const WIDGET_URL = "https://kininaru.zou3tokirin3.workers.dev/widget/v1.js";
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
-
 async function withServer(run: (origin: string) => Promise<void>) {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await run(origin);
   } finally {
     server.kill();
@@ -51,6 +32,7 @@ async function withPhone(
     hasTouch: true,
     isMobile: true,
   });
+  await cacheExternal(context);
   const page = await context.newPage();
   try {
     await stubWidget(page);
