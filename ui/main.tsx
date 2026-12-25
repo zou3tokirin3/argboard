@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals";
 import { render } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { lang, t } from "../src/i18n/index.ts";
 import { BoardView } from "./board.tsx";
 import { Capture } from "./capture.tsx";
@@ -702,6 +702,7 @@ function RightPanelB() {
   const isOpen = narrow || captureRightOpen.value;
   const hasSelection = !!(selectedCardId.value || selectedLinkId.value);
   const logOpen = panelPhase.value !== "closed";
+  const panelRef = useRef<HTMLDivElement>(null);
   const [phoneInspectorReady, setPhoneInspectorReady] = useState(false);
   const staging = !!exploreImageDraft.value;
   const menuOpen = projectMenuVisible.value;
@@ -720,6 +721,23 @@ function RightPanelB() {
       phoneInspectorVisible.value = false;
     };
   }, [phoneInspectorShown]);
+
+  // スマホでは発見ログを、下の記録欄の上で止める。高さは記録欄の開き方で変わる。
+  useEffect(() => {
+    const panel = panelRef.current;
+    const workspace = panel?.closest<HTMLElement>(".workspace");
+    if (!narrow || !panel || !workspace) return;
+    const sync = () => {
+      workspace.style.setProperty("--phone-dock-h", `${panel.offsetHeight}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty("--phone-dock-h");
+    };
+  }, [narrow]);
 
   useEffect(() => {
     if (!narrow || !hasSelection || logOpen) {
@@ -751,6 +769,7 @@ function RightPanelB() {
 
   return (
     <div
+      ref={panelRef}
       class={`right-panel-b${isOpen ? "" : " right-panel-b--closed"}${
         phoneInspectorShown ? " is-phone-inspector" : ""
       }${narrow && staging ? " is-phone-staging" : ""}`}

@@ -4865,6 +4865,8 @@
     .workspace--board.is-side-rail .side-panel,
     .workspace--board.is-side-wide .side-panel {
       top: 0;
+      /* 下の記録欄にかぶせない（高さは main.tsx が --phone-dock-h に入れる） */
+      bottom: var(--phone-dock-h, 0px);
     }
     .contemplate-main,
     .contemplate-main.is-chrono-open {
