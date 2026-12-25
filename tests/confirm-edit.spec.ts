@@ -1,20 +1,12 @@
-import * as cp from "node:child_process";
 import { test } from "@playwright/test";
+import { appServer } from "./app-server";
 import { verifyEdits } from "./confirm-edit.mjs";
 import { selectStream, verifyStream } from "./stream-confirm.mjs";
 
 test("T098 confirms changed fields and stream Escape cancellation", async ({ page }) => {
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: "4198" }, stdio: "ignore",
-  });
+  const { origin, server } = await appServer();
   try {
-    const deadline = Date.now() + 10_000;
-    while (true) {
-      try { if ((await fetch("http://127.0.0.1:4198")).ok) break; } catch {}
-      if (server.exitCode !== null || Date.now() > deadline) throw new Error("T098 local server did not start");
-      await page.waitForTimeout(50);
-    }
-    await verifyEdits(page, "http://127.0.0.1:4198");
+    await verifyEdits(page, origin);
     await page.reload();
     await page.waitForFunction(() => window.__argboardTest?.getState()?.id);
     const [id, destination] = await page.evaluate(async () => [

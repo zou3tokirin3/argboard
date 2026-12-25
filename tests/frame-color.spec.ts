@@ -1,5 +1,3 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
 import {
   type Browser,
   devices,
@@ -7,16 +5,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
+import { appServer } from "./app-server";
 
 type TestApi = {
   createProject: (name: string) => Promise<unknown>;
@@ -72,16 +61,8 @@ const middle = (b: {
 test("frame color picks stay clickable beside the name, handles and selection bar", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto(`${origin}/?test=1`);
     await page.waitForFunction(
@@ -184,18 +165,10 @@ async function withBoard(
   options: Parameters<Browser["newContext"]>[0],
   run: (page: Page, origin: string) => Promise<void>,
 ) {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   const context = await browser.newContext(options);
   const page = await context.newPage();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await run(page, origin);
   } finally {
     await context.close();

@@ -1,30 +1,11 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
 import { expect, test } from "@playwright/test";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
+import { appServer } from "./app-server";
 
 test("log filters dim the board only while reflection is on", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await page.goto(`${origin}/?test=1`);
     await page.waitForSelector('[data-testid="capture-input"]');
     await page.getByTestId("capture-input").fill("盤面の手がかり");

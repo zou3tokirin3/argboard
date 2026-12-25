@@ -2,13 +2,12 @@ import * as cp from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.join(
   path.dirname(path.dirname(fileURLToPath(import.meta.url))),
   "dist",
 );
-const port = Number(process.env.PORT ?? "8000");
 
 // Keep in sync with ui/release.ts
 const APP_RELEASE = "0.104";
@@ -48,7 +47,7 @@ const branch = gitBranch();
 const title = appTitle(branch);
 
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, `http://localhost:${port}`);
+  const url = new URL(req.url, "http://localhost");
   const relative = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
   const filePath = path.join(root, relative);
 
@@ -76,6 +75,21 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(port, () => {
-  console.log(`Listening on http://localhost:${port}`);
-});
+// Tests import this and pass 0 so each Playwright worker gets its own free port.
+// unref: the server never keeps the test process alive.
+export function listen(port) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", () => {
+      server.unref();
+      resolve(`http://127.0.0.1:${server.address().port}`);
+    });
+  });
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  const port = Number(process.env.PORT ?? "8000");
+  server.listen(port, () => {
+    console.log(`Listening on http://localhost:${port}`);
+  });
+}
