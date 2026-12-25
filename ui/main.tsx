@@ -24,6 +24,7 @@ import { Inspector } from "./inspector.tsx";
 import { LaneWorkspace } from "./lane-view.tsx";
 import { isNarrowScreen, useNarrowScreen } from "./narrow-screen.ts";
 import { appTitle } from "./release.ts";
+import { ShareNotice } from "./share-notice.tsx";
 import { shouldShowShareButton } from "./sharing-host.ts";
 import {
   activeProjectId,
@@ -963,6 +964,7 @@ function AppShell() {
       </a>
       <InstallTip />
       <TopBar />
+      <ShareNotice />
       <main id="main-content" tabIndex={-1}>
         <Workspace />
       </main>

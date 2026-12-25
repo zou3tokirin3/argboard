@@ -53,6 +53,7 @@ import {
   withBirthEvents,
 } from "./project.ts";
 import { repairProject } from "./project-repair.ts";
+import { heldItems } from "./share-hold.ts";
 import { hasStoryWhen } from "./story-when.ts";
 import {
   diffOps,
@@ -60,6 +61,7 @@ import {
   parseJoinHash,
   queueOps,
   randomRoom,
+  SHARE_TEXT_MAX,
 } from "./sync.ts";
 import { connectRoom } from "./sync-client.ts";
 import { attachTag, detachTag, normalizeTag, replaceTag } from "./tags.ts";
@@ -153,8 +155,8 @@ export const searchKeyword = signal<string | null>(null);
 /** Session-only: the keyword input is open. Not persisted. */
 export const keywordEditing = signal(false);
 const SEARCH_KEYWORD_MAX = 200;
-/** Keep in sync with src/room-protocol.ts str(…, 20000). */
-const CARD_BODY_MAX = 20000;
+/** The room server takes up to this many characters per field. */
+const CARD_BODY_MAX = SHARE_TEXT_MAX;
 
 /** While viewing a reference image: dig = finding, thought = 考察. Both keep foundVia. */
 export type ImageReferenceCaptureMode = "dig" | "thought";
@@ -942,6 +944,16 @@ function upsertSummary(next: Project): void {
 let syncBaseline: Project | null = null;
 let connection: ReturnType<typeof connectRoom> | undefined;
 export const syncStatus = signal(t("sync.status.offline"));
+/** The room keeps refusing our changes; the screen says so in plain words. */
+export const shareStuck = signal(false);
+/** Changes that are too long for the room. They stay here until shortened. */
+export const shareHeld = computed(() =>
+  project.value?.share ? heldItems(project.value) : [],
+);
+/** Connect again now, for the “try again” button. */
+export function retrySync(): void {
+  startSync();
+}
 let clientId = "",
   opCounter = 0;
 const identify = (op: Op) => {
@@ -958,6 +970,7 @@ function startSync(): void {
   connection?.close();
   connection = undefined;
   syncStatus.value = t("sync.status.offline");
+  shareStuck.value = false;
   syncBaseline = project.value ? structuredClone(project.value) : null;
   if (
     project.value?.share &&
@@ -969,6 +982,9 @@ function startSync(): void {
       saveSynced,
       (s) => {
         syncStatus.value = s;
+      },
+      (stuck) => {
+        shareStuck.value = stuck;
       },
     );
   }
