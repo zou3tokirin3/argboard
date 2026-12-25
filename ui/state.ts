@@ -1,7 +1,7 @@
 import { computed, signal } from "@preact/signals";
 import { t } from "../src/i18n/index.ts";
 import type { ParsedCapture } from "./capture-notation.ts";
-import { store as defaultStore, type Store } from "./db.ts";
+import { store as defaultStore, onSavedInOtherTab, type Store } from "./db.ts";
 import { projectToMarkdown } from "./export-markdown.ts";
 import { compressImage } from "./image-compress.ts";
 import {
@@ -64,6 +64,7 @@ import {
   SHARE_TEXT_MAX,
 } from "./sync.ts";
 import { connectRoom } from "./sync-client.ts";
+import { rebaseProject } from "./tab-merge.ts";
 import { attachTag, detachTag, normalizeTag, replaceTag } from "./tags.ts";
 import type { ThoughtOutcome } from "./thought-outcome.ts";
 import type {
@@ -594,7 +595,10 @@ function confirmUnsaved(event: BeforeUnloadEvent): void {
   event.returnValue = "";
 }
 const persistQueue = createPersistQueue({
-  saveProject: (snapshot) => store.saveProject(snapshot),
+  async saveProject(snapshot) {
+    const saved = await store.saveProject(snapshot);
+    if (saved && saved !== snapshot) takeOtherTabChanges(snapshot, saved);
+  },
   onStatus(status) {
     saveStatus.value = status.kind === "idle" ? "saved" : status.kind;
     saveStatusProject.value =
@@ -608,6 +612,39 @@ const persistQueue = createPersistQueue({
     else window.removeEventListener("beforeunload", confirmUnsaved);
   },
 });
+
+/**
+ * Another tab of this browser saved this project after we read it, and the
+ * save just kept both tabs' changes (`saved`). Show that here too, along with
+ * anything edited here while the save was running.
+ */
+function takeOtherTabChanges(snapshot: Project, saved: Project): void {
+  const current = project.value;
+  if (current?.id !== saved.id) return;
+  const next =
+    current === snapshot ? saved : rebaseProject(snapshot, current, saved);
+  project.value = next;
+  syncBaseline = structuredClone(next);
+  upsertSummary(next);
+  if (next !== saved) void persistQueue.enqueue(next);
+  // The other tab turned sharing on or off.
+  if (next.share?.room !== current.share?.room) startSync();
+  // Send what the other tab left waiting; the room ignores repeats.
+  else connection?.flush();
+}
+
+let listeningToOtherTabs = false;
+/** When another tab saves the open project, save ours too, which merges. */
+function listenToOtherTabs(): void {
+  if (listeningToOtherTabs) return;
+  listeningToOtherTabs = true;
+  onSavedInOtherTab((id) => {
+    const current = project.value;
+    if (current?.id === id) void persistQueue.enqueue(current);
+    // The open project's line in the list is updated when the merge lands.
+    else void refreshSummaries();
+  });
+}
 
 export function retrySave(): Promise<void> {
   return persistQueue.retry();
@@ -1141,6 +1178,7 @@ export async function joinFromHash(): Promise<boolean> {
 }
 
 export async function initialize(): Promise<void> {
+  listenToOtherTabs();
   if (await joinFromHash()) return;
   let summaries = await store.listProjects();
   if (summaries.length === 0) {

@@ -35,13 +35,20 @@ export function connectRoom(
       base.share!.pending.length > 0 ||
       base.share!.seq !== (base.share!.frameSeq ?? 0);
   let catchup: OrderedOp[] = [],
-    sent = new Set<string>();
+    sent = new Set<string>(),
+    // Everything the room has shown us on this connection.
+    known = new Set<string>();
   const flush = () => {
     if (!ready || socket?.readyState !== WebSocket.OPEN) return;
     let local = read();
+    const waiting = local.share!.pending;
+    // Another tab of this browser may hand back changes the room already has.
+    const fresh = waiting.filter((o) => !known.has(o.oid));
+    if (fresh.length !== waiting.length)
+      local = { ...local, share: { ...local.share!, pending: fresh } };
     // A held change that has been shortened can go now, as it is now.
     const refreshed = refreshHeld(local);
-    if (refreshed !== local.share!.pending) {
+    if (refreshed !== waiting) {
       local = { ...local, share: { ...local.share!, pending: refreshed } };
       write(local);
     }
@@ -82,6 +89,7 @@ export function connectRoom(
     status(t("sync.status.offline"));
     if (navigator.onLine === false) return;
     sent = new Set();
+    known = new Set();
     catchup = [];
     try {
       const url = new URL(`/api/rooms/${read().share!.room}`, location.origin);
@@ -110,6 +118,7 @@ export function connectRoom(
             return;
           }
           if (m.t !== "ops" || !Array.isArray(m.ops)) return;
+          for (const o of m.ops as OrderedOp[]) known.add(o.oid);
           if (replay && !rebuilding) {
             if (m.ops.length) return;
             rebuilding = true;
