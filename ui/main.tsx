@@ -686,19 +686,49 @@ function CaptureChrome() {
 
 /** タッチの pointerdown 中は true。電話用インスペクタを指の下に出さないために使う。 */
 let pointerIsDown = false;
+/**
+ * 指を離したあと、そのタップの click がまだ来ていない間は true。
+ * 重い端末では click が pointerup よりかなり遅れて来る。
+ */
+let tapClickPending = false;
+/**
+ * 動かした・長押しで click が来ない時に、待つのをやめるまでの時間。
+ * 混んだ Mac の Chromium で測ると click は pointerup の約20ms後だった。その十分上で、動かした後に待たせすぎない値。
+ */
+const TAP_CLICK_WAIT_MS = 500;
 if (typeof window !== "undefined") {
+  let pendingTimer = 0;
+  const settleTap = () => {
+    tapClickPending = false;
+    window.clearTimeout(pendingTimer);
+  };
   window.addEventListener(
     "pointerdown",
     () => {
       pointerIsDown = true;
+      settleTap();
     },
     true,
   );
-  const releasePointer = () => {
-    pointerIsDown = false;
-  };
-  window.addEventListener("pointerup", releasePointer, true);
-  window.addEventListener("pointercancel", releasePointer, true);
+  window.addEventListener(
+    "pointerup",
+    () => {
+      pointerIsDown = false;
+      tapClickPending = true;
+      window.clearTimeout(pendingTimer);
+      pendingTimer = window.setTimeout(settleTap, TAP_CLICK_WAIT_MS);
+    },
+    true,
+  );
+  window.addEventListener(
+    "pointercancel",
+    () => {
+      pointerIsDown = false;
+      settleTap();
+    },
+    true,
+  );
+  window.addEventListener("click", settleTap, true);
 }
 
 // ── パターンB: 右エリア出し分け ──────────────────────────
@@ -751,24 +781,36 @@ function RightPanelB() {
     }
     let cancelled = false;
     const show = () => {
-      if (!cancelled) setPhoneInspectorReady(true);
+      // 次の指が下りている間は出さない。離したら pointerup で待ち直す。
+      if (!cancelled && !pointerIsDown) setPhoneInspectorReady(true);
     };
-    if (!pointerIsDown) {
+    if (!pointerIsDown && !tapClickPending) {
       show();
       return () => {
         cancelled = true;
       };
     }
-    const onRelease = () => {
-      // click は pointerup の直後に来るので、そのタップが終わるまで待つ。
-      window.setTimeout(show, 0);
+    // 指を離して、そのタップの click が終わってから出す。先に出すと、
+    // 遅れて来た click が指の下に出たインスペクタ（新しいカードのボタン）に当たる。
+    let timer = 0;
+    const finish = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(show, 0);
     };
+    const onRelease = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(finish, TAP_CLICK_WAIT_MS);
+    };
+    if (!pointerIsDown) onRelease();
     window.addEventListener("pointerup", onRelease, true);
-    window.addEventListener("pointercancel", onRelease, true);
+    window.addEventListener("pointercancel", finish, true);
+    window.addEventListener("click", finish, true);
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
       window.removeEventListener("pointerup", onRelease, true);
-      window.removeEventListener("pointercancel", onRelease, true);
+      window.removeEventListener("pointercancel", finish, true);
+      window.removeEventListener("click", finish, true);
     };
   }, [narrow, hasSelection, logOpen]);
 
