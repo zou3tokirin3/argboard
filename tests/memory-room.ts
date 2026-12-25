@@ -23,7 +23,8 @@ export function memoryRoom() {
             const m = parseMessage(String(raw));
             if (m.t === "hello") {
               const ops = log.filter((o) => o.seq > m.since);
-              ws.send(JSON.stringify({ t: "ops", ops }));
+              // Like src/room.ts: the ops (if any), then one empty frame.
+              if (ops.length) ws.send(JSON.stringify({ t: "ops", ops }));
               ws.send(JSON.stringify({ t: "ops", ops: [] }));
               return;
             }

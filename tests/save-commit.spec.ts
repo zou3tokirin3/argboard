@@ -51,3 +51,61 @@ test("a write that fails after the request succeeded is not shown as saved", asy
     server.kill();
   }
 });
+
+// Another tab left a copy that cannot be merged with ours. Nothing is written,
+// so the screen must not say "saved"; after the copy is fixed, retrying works.
+test("a failed merge with another tab's copy is shown as not saved", async ({
+  page,
+}) => {
+  const { origin } = await appServer();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(`${origin}/?test=1`);
+  await page.waitForSelector('[data-testid="save-status"].is-saved');
+  type Saved = { id: string; cards: unknown };
+  const putRaw = (change: "break" | "fix") =>
+    page.evaluate(async (change) => {
+      const api = (
+        window as unknown as { __argboardTest: { getState: () => Saved } }
+      ).__argboardTest;
+      const current = structuredClone(api.getState());
+      // What another tab might have written, here broken or repaired.
+      const copy =
+        change === "break"
+          ? { ...current, cards: "not a list" }
+          : { ...current, name: "ほかのタブで変えた名前" };
+      await new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open("argboard", 2);
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("projects", "readwrite");
+          tx.objectStore("projects").put(copy);
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          tx.onerror = () => reject(tx.error);
+        };
+        request.onerror = () => reject(request.error);
+      });
+    }, change);
+
+  await putRaw("break");
+  await page.evaluate(() =>
+    window.__argboardTest!.addCard("取り込みに失敗する間のカード"),
+  );
+  await expect(page.getByTestId("save-status")).toHaveClass(/is-error/);
+  await expect(page.getByTestId("save-retry")).toBeVisible();
+
+  await putRaw("fix");
+  await page.getByTestId("save-retry").click();
+  await expect(page.getByTestId("save-status")).toHaveClass(/is-saved/);
+  await page.reload();
+  await page.waitForSelector('[data-testid="save-status"].is-saved');
+  const state = (await page.evaluate(() =>
+    window.__argboardTest!.getState(),
+  )) as { name: string; cards: { title: string }[] };
+  expect(state.cards.map((c) => c.title)).toContain(
+    "取り込みに失敗する間のカード",
+  );
+  expect(state.name).toBe("ほかのタブで変えた名前");
+});

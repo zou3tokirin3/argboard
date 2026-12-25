@@ -145,11 +145,21 @@ export const store: Store = {
   async saveProject(project) {
     let saved = project,
       text = "",
-      wrote = false;
+      wrote = false,
+      failure: unknown;
     // Read and write in one transaction, so no other tab can write in between.
-    await transact<unknown>(STORE_NAME, "readwrite", (objectStore) => {
+    const saving = transact<unknown>(STORE_NAME, "readwrite", (objectStore) => {
       const read = objectStore.get(project.id);
       read.onsuccess = () => {
+        try {
+          check();
+        } catch (error) {
+          // Merging failed and nothing was written: report it, never "saved".
+          failure = error;
+          objectStore.transaction.abort();
+        }
+      };
+      const check = () => {
         const stored = read.result as Project | undefined;
         const storedText = stored ? JSON.stringify(stored) : undefined;
         const last = lastSeen.get(project.id);
@@ -167,6 +177,9 @@ export const store: Store = {
         wrote = true;
       };
       return read;
+    });
+    await saving.catch((error) => {
+      throw failure ?? error;
     });
     lastSeen.set(project.id, text);
     if (wrote) savedChannel()?.postMessage({ id: project.id });
