@@ -33,8 +33,9 @@ jobs:
           node-version: "24"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      # 型・書き方・単体テスト・build・画面のテスト（Chromium）
+      # 画面のテストは Chromium。frame.spec.ts の2本だけ WebKit（iPhone の Safari）も使う
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      # 型・書き方・単体テスト・build・画面のテスト
       - run: pnpm run check:all
       - name: Upload test results on failure
         if: failure()
