@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 const SEED = {
   version: 1,

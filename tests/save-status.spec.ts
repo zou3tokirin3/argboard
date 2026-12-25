@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 test("save status dot color differs between saved, saving and error", async ({
   page,

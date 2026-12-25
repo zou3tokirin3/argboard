@@ -2,10 +2,9 @@ import {
   expect,
   type Browser,
   type Page,
-  test,
   webkit,
 } from "@playwright/test";
-import { appServer } from "./app-server";
+import { appServer, cacheExternal, test } from "./app-server";
 
 type State = {
   id: string;
@@ -885,6 +884,7 @@ async function withFramePage(
 ) {
   const { origin, server } = await appServer();
   const context = await browser.newContext(options);
+  await cacheExternal(context);
   const page = await context.newPage();
   try {
     await waitForApp(page, origin);

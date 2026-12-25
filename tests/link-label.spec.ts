@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { expect, type Page } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 type Link = { id: string; from: string; to: string; label?: string };
 type TestApi = {

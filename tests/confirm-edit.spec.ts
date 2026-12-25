@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { appServer, test } from "./app-server";
 import { verifyEdits } from "./confirm-edit.mjs";
 import { selectStream, verifyStream } from "./stream-confirm.mjs";
 

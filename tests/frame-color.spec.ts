@@ -3,9 +3,8 @@ import {
   devices,
   expect,
   type Page,
-  test,
 } from "@playwright/test";
-import { appServer } from "./app-server";
+import { appServer, cacheExternal, test } from "./app-server";
 
 type TestApi = {
   createProject: (name: string) => Promise<unknown>;
@@ -167,6 +166,7 @@ async function withBoard(
 ) {
   const { origin, server } = await appServer();
   const context = await browser.newContext(options);
+  await cacheExternal(context);
   const page = await context.newPage();
   try {
     await run(page, origin);

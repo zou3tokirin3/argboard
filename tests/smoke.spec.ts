@@ -1,5 +1,4 @@
-import { test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { appServer, test } from "./app-server";
 
 test("smoke", async ({ page }) => {
   const { origin, server } = await appServer();

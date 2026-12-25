@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 test("capture panel shows story-time label and one image entry", async ({
   page,

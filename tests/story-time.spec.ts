@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { expect, type Page } from "@playwright/test";
+import { appServer, cacheExternal, test } from "./app-server";
 
 async function withServer(run: (origin: string) => Promise<void>) {
   const { origin, server } = await appServer();
@@ -228,6 +228,7 @@ for (const screen of [
         hasTouch: true,
         isMobile: true,
       });
+      await cacheExternal(context);
       const page = await context.newPage();
       try {
         await openApp(page, origin);

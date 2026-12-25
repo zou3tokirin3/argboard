@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { expect, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 const sampleProject = {
   version: 1,

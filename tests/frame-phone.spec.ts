@@ -1,5 +1,5 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { type Browser, expect, type Page } from "@playwright/test";
+import { appServer, cacheExternal, test } from "./app-server";
 
 type TestApi = {
   importProjectFromText: (text: string) => Promise<unknown>;
@@ -140,6 +140,7 @@ async function withPhone(
       hasTouch: true,
       isMobile: true,
     });
+    await cacheExternal(context);
     const page = await context.newPage();
     try {
       await openSeeded(page, origin);

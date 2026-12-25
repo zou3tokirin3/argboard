@@ -1,5 +1,5 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { type Browser, expect, type Page } from "@playwright/test";
+import { appServer, cacheExternal, test } from "./app-server";
 
 type TestApi = {
   importProjectFromText: (text: string) => Promise<unknown>;
@@ -363,6 +363,7 @@ async function withPhone(
       hasTouch: true,
       isMobile: true,
     });
+    await cacheExternal(context);
     const page = await context.newPage();
     try {
       await seedProject(page, origin);
@@ -423,6 +424,7 @@ async function withDesktop(
 ) {
   await withServer(async (origin) => {
     const context = await browser.newContext({ viewport });
+    await cacheExternal(context);
     const page = await context.newPage();
     try {
       await seedProject(page, origin);
@@ -553,6 +555,7 @@ test("1400x900: PC selected log card keeps the one-line layout", async ({
     const context = await browser.newContext({
       viewport: { width: 1400, height: 900 },
     });
+    await cacheExternal(context);
     const page = await context.newPage();
     try {
       await page.addInitScript(() => {

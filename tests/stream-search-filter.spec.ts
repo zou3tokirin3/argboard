@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { appServer } from "./app-server";
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 test("left log uses filter chips and tag focus without filling search", async ({
   page,
