@@ -171,3 +171,71 @@ for (const screen of [
     });
   });
 }
+
+// click の来ない押し（動かす・長押し）のあと、待ちの終わり際（480ms）に次の指を置く。
+// 指が下りている間に待ちが切れても、情報欄は出さない。離したあと click を待ってから出す。
+test("412x839: a tap that starts as the no-click wait ends still hits the card", async ({
+  browser,
+}) => {
+  await withBusyPhone(browser, { width: 412, height: 839 }, async (page) => {
+    await page.evaluate(() => {
+      const center = (id: string) => {
+        const paper = document.querySelector(
+          `[data-testid="board-node"][data-card-id="${id}"] .board-node__paper`,
+        );
+        if (!paper) throw new Error(`card ${id} is not on screen`);
+        const r = paper.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      };
+      const touch = (type: string, x: number, y: number, id: number) =>
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          pointerId: id,
+          pointerType: "touch",
+          isPrimary: true,
+          button: 0,
+          buttons: type === "pointerdown" ? 1 : 0,
+          clientX: x,
+          clientY: y,
+        });
+      const at = (x: number, y: number) => document.elementFromPoint(x, y);
+      // 1つ目: カード a を押して離す。click は来ない（動かした・長押しと同じ）。
+      const a = center("a");
+      at(a.x, a.y)?.dispatchEvent(touch("pointerdown", a.x, a.y, 1));
+      window.dispatchEvent(touch("pointerup", a.x, a.y, 1));
+      // 2つ目: 480ms 後にカード c を押し、510ms で離す。click は離して 280ms 後に届く。
+      window.setTimeout(() => {
+        const c = center("c");
+        at(c.x, c.y)?.dispatchEvent(touch("pointerdown", c.x, c.y, 2));
+        window.setTimeout(() => {
+          window.dispatchEvent(touch("pointerup", c.x, c.y, 2));
+          window.setTimeout(() => {
+            at(c.x, c.y)?.dispatchEvent(
+              new MouseEvent("click", {
+                bubbles: true,
+                cancelable: true,
+                composed: true,
+                clientX: c.x,
+                clientY: c.y,
+              }),
+            );
+          }, 280);
+        }, 30);
+      }, 480);
+    });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            (globalThis as unknown as { __tapClicks: string[] }).__tapClicks,
+        ),
+      )
+      .toEqual(["board-node"]);
+    await expect(page.getByTestId("phone-inspector")).toBeVisible();
+    await expect(
+      page.locator('[data-testid="board-node"][data-card-id="c"].is-selected'),
+    ).toHaveCount(1);
+  });
+});

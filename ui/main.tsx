@@ -686,7 +686,10 @@ let pointerIsDown = false;
  * 重い端末では click が pointerup よりかなり遅れて来る。
  */
 let tapClickPending = false;
-/** 動かした・長押しで click が来ない時に、待つのをやめるまでの時間。 */
+/**
+ * 動かした・長押しで click が来ない時に、待つのをやめるまでの時間。
+ * 混んだ Mac の Chromium で測ると click は pointerup の約20ms後だった。その十分上で、動かした後に待たせすぎない値。
+ */
 const TAP_CLICK_WAIT_MS = 500;
 if (typeof window !== "undefined") {
   let pendingTimer = 0;
@@ -773,7 +776,8 @@ function RightPanelB() {
     }
     let cancelled = false;
     const show = () => {
-      if (!cancelled) setPhoneInspectorReady(true);
+      // 次の指が下りている間は出さない。離したら pointerup で待ち直す。
+      if (!cancelled && !pointerIsDown) setPhoneInspectorReady(true);
     };
     if (!pointerIsDown && !tapClickPending) {
       show();
