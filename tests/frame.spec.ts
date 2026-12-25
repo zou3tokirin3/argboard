@@ -1,22 +1,10 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
 import {
   expect,
   type Browser,
   type Page,
-  test,
   webkit,
 } from "@playwright/test";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
+import { appServer, cacheExternal, test } from "./app-server";
 
 type State = {
   id: string;
@@ -106,9 +94,6 @@ async function waitForReady(page: Page) {
 }
 
 async function waitForApp(page: Page, origin: string) {
-  await expect
-    .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-    .toBe(true);
   await page.goto(`${origin}/?test=1`);
   await waitForReady(page);
 }
@@ -122,16 +107,8 @@ async function confirmFrameDelete(page: Page, tap = false) {
 test("frames can be created, named, moved, resized and removed", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto(`${origin}/?test=1`);
     await waitForReady(page);
@@ -255,16 +232,8 @@ test("frames can be created, named, moved, resized and removed", async ({
 test("frame button needs two placed cards and naming does not scroll", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto(`${origin}/?test=1`);
     await waitForReady(page);
@@ -312,16 +281,8 @@ test("frame button needs two placed cards and naming does not scroll", async ({
 });
 
 test("frame name stays usable when a card covers it", async ({ page }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto(`${origin}/?test=1`);
     await waitForReady(page);
@@ -439,12 +400,7 @@ test("frame name stays usable when a card covers it", async ({ page }) => {
 test("frame name stays clickable under the selection bar and thread label bar", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -555,12 +511,7 @@ test("frame name stays clickable under the selection bar and thread label bar", 
 test("selected frame handle stays grabbable under another frame name", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -645,12 +596,7 @@ test("selected frame handle stays grabbable under another frame name", async ({
 });
 
 test("selection bar clears two nearby frame names", async ({ page }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -760,12 +706,7 @@ test("selection bar clears two nearby frame names", async ({ page }) => {
 test("created frame title stays readable and clickable at zoom 0.4", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -828,12 +769,7 @@ test("created frame title stays readable and clickable at zoom 0.4", async ({
 test("frame can be deleted from the name field, the delete button, and keys", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -946,13 +882,9 @@ async function withFramePage(
   options: Parameters<Browser["newContext"]>[0],
   run: (page: Page, origin: string) => Promise<void>,
 ) {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   const context = await browser.newContext(options);
+  await cacheExternal(context);
   const page = await context.newPage();
   try {
     await waitForApp(page, origin);
@@ -1066,12 +998,7 @@ async function assertDeleteClear(page: Page) {
 test("delete stays clear of the title, colors, handles and cards", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -1110,12 +1037,7 @@ test("delete stays clear of the title, colors, handles and cards", async ({
 test("delete stays on the board band for nested, large, and editing frames", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -1196,12 +1118,7 @@ test("delete stays on the board band for nested, large, and editing frames", asy
 test("delete bar asks before removing a frame and cancel keeps it", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 1400, height: 900 });
     await waitForApp(page, origin);
@@ -1389,17 +1306,9 @@ test("second press on the delete bar does not remove the frame", async ({
 });
 
 test("English delete bar stays clear of the legend", async ({ page }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
     await page.setViewportSize({ width: 801, height: 900 });
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await page.goto(`${origin}/?test=1&lang=en`);
     await waitForReady(page);
     const ids = await seedPair(page, [

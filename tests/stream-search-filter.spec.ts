@@ -1,42 +1,11 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
-import { expect, test } from "@playwright/test";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
-
-async function waitForServer(origin: string): Promise<void> {
-  const deadline = Date.now() + 10_000;
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${origin}/`);
-      if (res.ok) return;
-    } catch {
-      // still starting
-    }
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error("Local server did not become ready");
-}
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 test("left log uses filter chips and tag focus without filling search", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await waitForServer(origin);
     await page.setViewportSize({ width: 1400, height: 900 });
     await page.goto(`${origin}/?test=1`);
     await page.waitForSelector('[data-testid="capture-input"]');

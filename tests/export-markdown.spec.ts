@@ -1,18 +1,7 @@
-import * as cp from "node:child_process";
 import * as fs from "node:fs";
-import * as net from "node:net";
 import * as path from "node:path";
-import { expect, test } from "@playwright/test";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server";
 
 const sampleProject = {
   version: 1,
@@ -135,19 +124,11 @@ const sampleProject = {
 };
 
 test("markdown export menu works and mermaid parses", async ({ page }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   const outDir = path.join(process.cwd(), "test-results");
   fs.mkdirSync(outDir, { recursive: true });
 
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
 
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${origin}/?test=1`);

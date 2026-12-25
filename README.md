@@ -83,6 +83,8 @@ pnpm run cf:dev     # Cloudflare Workers 込みで起動（共有を試すとき
 pnpm run check      # lint と型チェック
 pnpm run test       # ユニットテスト
 pnpm run smoke      # Playwright のスモークテスト
+pnpm run check:quick  # ふだんの確認（関係する画面テストだけ）
+pnpm run check:all    # 全部の確認（PR の前・公開の前）
 pnpm run cf:deploy  # デプロイ
 ```
 

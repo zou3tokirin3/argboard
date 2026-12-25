@@ -1,16 +1,5 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
-import { type Browser, expect, type Page, test } from "@playwright/test";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
+import { type Browser, expect, type Page } from "@playwright/test";
+import { appServer, cacheExternal, test } from "./app-server";
 
 type TestApi = {
   importProjectFromText: (text: string) => Promise<unknown>;
@@ -102,16 +91,8 @@ const LONG_TITLE_SEED = {
 };
 
 async function withServer(run: (origin: string) => Promise<void>) {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await run(origin);
   } finally {
     server.kill();
@@ -159,6 +140,7 @@ async function withPhone(
       hasTouch: true,
       isMobile: true,
     });
+    await cacheExternal(context);
     const page = await context.newPage();
     try {
       await openSeeded(page, origin);
