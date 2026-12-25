@@ -93,10 +93,25 @@ function filesUsingChangedCss(base, cssFile) {
     });
 }
 
+// ほかの ui ファイル2つ以上から読まれる部品と main.tsx は、どの画面に効くか
+// 名前や data-testid ではたどりきれないので、画面テストを全部流す。
+function isSharedPart(file) {
+  if (file === "ui/main.tsx") return true;
+  if (!/^ui\/[\w-]+\.tsx?$/.test(file)) return false;
+  const name = path.basename(file).replace(/\.tsx?$/, "");
+  const from = new RegExp(`from "\\./${name}(\\.tsx?)?"`);
+  const users = fs
+    .readdirSync("ui")
+    .filter((f) => /\.tsx?$/.test(f) && `ui/${f}` !== file)
+    .filter((f) => from.test(read(`ui/${f}`)));
+  return users.length >= 2;
+}
+
 export function relatedSpecs(base) {
   const specs = specSources();
   const picked = new Map(); // spec -> reason
   const wide = [];
+  const css = [];
   const add = (spec, reason) => {
     if (!picked.has(spec)) picked.set(spec, reason);
   };
@@ -113,6 +128,12 @@ export function relatedSpecs(base) {
       continue;
     }
     if (!file.startsWith("ui/") && !file.startsWith("src/i18n/")) continue;
+    if (isSharedPart(file)) {
+      wide.push(file);
+      for (const s of specs) add(s.file, `${file} (広く使う部品)`);
+      continue;
+    }
+    if (file.endsWith(".css")) css.push(file);
     const screens = file.endsWith(".css")
       ? filesUsingChangedCss(base, file)
       : [file];
@@ -144,7 +165,7 @@ export function relatedSpecs(base) {
       f.startsWith("ui/") || f.startsWith("src/") || f.startsWith("tests/"),
   );
   if (touchesApp) add("tests/smoke.spec.ts", "いつも流す基本の流れ");
-  return { picked, wide, changed };
+  return { picked, wide, css, changed };
 }
 
 function baseRef() {
@@ -177,7 +198,7 @@ function run(name, cmd, args) {
   });
 }
 
-const { picked, wide } = relatedSpecs(baseRef());
+const { picked, wide, css } = relatedSpecs(baseRef());
 console.log("画面テスト:");
 for (const [spec, reason] of picked) console.log(`  ${spec}  ← ${reason}`);
 if (picked.size === 0)
@@ -185,6 +206,11 @@ if (picked.size === 0)
 if (wide.length) {
   console.log(
     `  広く効くファイル: ${wide.join(", ")} → 関係する画面を決められないので、画面テストを全部流す。`,
+  );
+}
+if (css.length) {
+  console.log(
+    `  CSS（${css.join(", ")}）は、変えたクラスを使う画面だけを選んだ。ほかの画面にも効くことがあるので、PR の前は pnpm run check:all を流す。`,
   );
 }
 if (process.argv.includes("--list")) process.exit(0);

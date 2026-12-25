@@ -2,7 +2,7 @@ import * as cp from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const root = path.join(
   path.dirname(path.dirname(fileURLToPath(import.meta.url))),
@@ -87,7 +87,19 @@ export function listen(port) {
   });
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+// /tmp など symlink を通したパスから起動しても同じと分かるように、実体のパスでくらべる。
+function isMain() {
+  try {
+    return (
+      fs.realpathSync(fileURLToPath(import.meta.url)) ===
+      fs.realpathSync(process.argv[1] ?? "")
+    );
+  } catch {
+    return false;
+  }
+}
+
+if (isMain()) {
   const port = Number(process.env.PORT ?? "8000");
   server.listen(port, () => {
     console.log(`Listening on http://localhost:${port}`);
