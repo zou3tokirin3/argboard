@@ -1,32 +1,13 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
-import { expect, test } from "@playwright/test";
-
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
+import { expect } from "@playwright/test";
+import { appServer, test } from "./app-server.ts";
 
 // The put request succeeds, then the write is rolled back before it is final.
 // WebKit can fail this way when storage runs out at commit time.
 test("a write that fails after the request succeeded is not shown as saved", async ({
   page,
 }) => {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
+  const { origin, server } = await appServer();
   try {
-    await expect
-      .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-      .toBe(true);
     await page.addInitScript(() => {
       const put = IDBObjectStore.prototype.put;
       IDBObjectStore.prototype.put = function (...args) {

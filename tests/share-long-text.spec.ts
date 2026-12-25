@@ -1,29 +1,10 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { appServer, cacheExternal, test } from "./app-server.ts";
 import { memoryRoom } from "./memory-room.ts";
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
-
 async function startServer() {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  await expect
-    .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-    .toBe(true);
-  return { origin, stop: () => server.kill() };
+  const { origin } = await appServer();
+  return { origin, stop: () => {} };
 }
 
 type Api = {
@@ -77,9 +58,11 @@ test("a too-long note is kept here, said on screen, and does not stop sharing", 
   const a = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(a);
   const b = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(b);
   try {
     await room.attach(a);
     await room.attach(b);
@@ -153,9 +136,11 @@ test("when the room refuses, the screen says sharing stopped in plain words", as
   const a = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(a);
   const b = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(b);
   try {
     await room.attach(a);
     await room.attach(b);
@@ -199,9 +184,11 @@ test("someone already stuck on a long card gets everything else through", async 
   const a = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(a);
   const b = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(b);
   try {
     await room.attach(a);
     await room.attach(b);

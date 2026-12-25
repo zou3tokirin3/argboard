@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseMessage, sequenceOps } from "../../src/room-protocol.ts";
 import { createEmptyProject } from "../../ui/project.ts";
-import { connectRoom } from "../../ui/sync-client.ts";
 import { applyOp, queueOps } from "../../ui/sync.ts";
+import { connectRoom } from "../../ui/sync-client.ts";
 
 /** Same answers as the room server, including `{ t: "error" }` when it refuses a push. */
 function withRoom(run) {
@@ -26,7 +26,7 @@ function withRoom(run) {
       sockets.push(this);
     }
     send(raw) {
-      let m;
+      let m: ReturnType<typeof parseMessage>;
       try {
         m = parseMessage(raw);
       } catch (e) {

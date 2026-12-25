@@ -1,29 +1,10 @@
-import * as cp from "node:child_process";
-import * as net from "node:net";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { appServer, cacheExternal, test } from "./app-server.ts";
 import { memoryRoom } from "./memory-room.ts";
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
-    const server = net.createServer();
-    server.listen(0, "127.0.0.1", () => {
-      const addr = server.address() as net.AddressInfo;
-      server.close(() => resolve(addr.port));
-    });
-  });
-}
-
 async function startServer() {
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const server = cp.spawn("node", ["scripts/serve.js"], {
-    env: { ...process.env, PORT: String(port) },
-    stdio: ["ignore", "ignore", "inherit"],
-  });
-  await expect
-    .poll(async () => (await fetch(origin).catch(() => null))?.ok)
-    .toBe(true);
-  return { origin, stop: () => server.kill() };
+  const { origin } = await appServer();
+  return { origin, stop: () => {} };
 }
 
 type Api = {
@@ -72,6 +53,7 @@ test("cards added in two tabs of the same browser are both kept", async ({
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(context);
   try {
     const one = await context.newPage();
     await one.goto(`${server.origin}/?test=1`);
@@ -138,6 +120,7 @@ test("a card with a screenshot from one tab survives a card added in another", a
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(context);
   try {
     const one = await context.newPage();
     await one.goto(`${server.origin}/?test=1`);
@@ -184,6 +167,7 @@ test("one tab alone keeps saving normally and is not mistaken for another", asyn
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(context);
   try {
     const one = await context.newPage();
     await one.goto(`${server.origin}/?test=1`);
@@ -210,9 +194,11 @@ test("two tabs on a shared project keep both cards, here and for the other perso
   const context = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(context);
   const other = await browser.newContext({
     viewport: { width: 1400, height: 900 },
   });
+  await cacheExternal(other);
   try {
     await room.attach(context);
     await room.attach(other);
