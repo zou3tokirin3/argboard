@@ -38,7 +38,7 @@ Webアプリの知識がない人でも「URLを知っていれば使える」�
 
 | 失敗                              | 証拠                                                                                                                             | 本計画での対策                                                                                 |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| E2Eテスト資産がプロダクトを食った | 全50コミット中、機能追加は約5個。残りはE2E修正・beads・AGENTS.md等。React FlowのドラッグE2Eが不安定でflaky修正ループが本流を停止 | E2Eは**スモーク5本上限・flaky即削除・網羅化禁止**(§10)。ドラッグ検証はテストフック経由で安定化 |
+| E2Eテスト資産がプロダクトを食った | 全50コミット中、機能追加は約5個。残りはE2E修正・beads・AGENTS.md等。React FlowのドラッグE2Eが不安定でflaky修正ループが本流を停止 | E2Eは**flaky即削除・網羅化禁止**(§10。本数の上限は改訂34でやめ、CI の `check` で毎回流す)。ドラッグ検証はテストフック経由で安定化 |
 | スコープ膨張                      | 「Won't」宣言したera/階層/版管理UIが実装に侵入。69ファイル8,716行                                                                | 実装ゲート: AIの大きさ点検＋意思決定の質問・増分指標は評価パケット→人間GO(§4・§11-3)。Won'tリスト明文化 |
 | スタックが重い                    | node_modules+devサーバー必須。保守が仕事化                                                                                       | Deno単体ツールチェーン。外部依存はPreact系+Astralのみ                                          |
 | デザイン後回し                    | gray-50の事務UI。触って楽しくない→使わない→検証不能                                                                              | M0でデザインモックを最初に作る。合格するまでコードを書かない                                   |
@@ -160,18 +160,18 @@ argboard/
 │   ├── sw.js          # アプリシェル Service Worker
 │   └── icons/         # PWA アイコン（192 / 512）
 ├── tests/
-│   ├── unit/          # db.test.ts / state.test.ts(deno test)
-│   └── *.spec.ts      # 画面のテスト(Playwright・Chromium、pnpm run smoke)。本数は計器（§10-2）
+│   ├── unit/          # ロジックの単体テスト(node --test、pnpm test)
+│   └── *.spec.ts      # 画面のテスト(Playwright・Chromium、一部 WebKit、pnpm run smoke)。本数は計器（§10-2）
 ├── tools/
-│   └── budget.ts      # 予算シグナル計測(deno task budget)。本体・テスト予算の対象外
-└── dist/              # deno bundle 成果物(gitignore、GitHub Pagesへはこれを公開)
+│   └── budget.js      # 予算シグナル計測(pnpm run budget)。本体・テスト予算の対象外
+└── dist/              # pnpm run build（esbuild）の成果物(gitignore、Cloudflare と GitHub Pages へはこれを公開)
 ```
 
 **予算の計測対象**: アプリ本体は `ui/` 直下 + `src/`（サブフォルダを含む）。`tools/`・`dist/`・`.dev-os/` は計上しない。
 累積の本体行数・ファイル数は**計器**（トレンド記録）であり、ゲート発火条件ではない。
 （履歴: かつて15ファイル/3,000行・テスト別枠5/800を警告基準にしていた。2,500→3,000の再設定経緯は§14）
 
-**予算シグナルの定義（唯一の正本・`deno task budget` が実装）**:
+**予算シグナルの定義（唯一の正本・`pnpm run budget`＝`tools/budget.js` が実装）**:
 
 | 指標 | 定義 |
 |---|---|
@@ -180,11 +180,11 @@ argboard/
 | 本体ファイル数 | 上記「本体行数」の対象ファイル数（計器） |
 | テスト行数 | `tests/` 直下（`*.ts` / `*.mjs`）+ `tests/unit/` 直下の行数合計（計器。枠ではない） |
 | 画面テスト本数 | `tests/*.spec.ts` の行頭の `test(` / `test.xxx(` の数（計器。上限は置かない・§10-2） |
-| 配布サイズ（gzip） | `deno task build` 後の `dist/bundle.js` を gzip したバイト数 |
+| 配布サイズ（gzip） | `pnpm run build` 後の `dist/bundle.js` を gzip したバイト数 |
 | 操作の数 | `ui/*.tsx` 内の `data-testid="..."` リテラルのユニーク数（動的属性は数えない） |
 | 概念の数 | `ui/types.ts` のプロパティキー出現数（イベント判別子 `type` を除く）+ イベント種別（`type: "..."` のユニーク数）+ `ui/state.ts` のトップレベル `signal` / `computed` バインディング数 |
 
-stock は現作業ツリー、flow は `deno task budget --since <ref>`（省略時 ref=`main`）で ref との差（stock − ref）。
+stock は現作業ツリー、flow は `pnpm run budget -- --since <ref>`（省略時 ref=`main`）で ref との差（stock − ref）。
 出力は評価パケット §1 に貼れる Markdown 表。スクリプト自体は良し悪しを判定しない。
 
 ### 実装ゲート（AI の自己点検＋人間GO）
@@ -492,18 +492,19 @@ AIエージェントが「実装→機械検証→修正」を自律ループす
 
 ```
 1タスク実装
-  → deno task check   (fmt + lint + 型チェック)
-  → deno task test    (ロジックのユニットテスト)
-  → deno task smoke   (build → serve.ts → Astral headless で核体験シナリオ実行)
+  → pnpm run check   (書き方 + lint + 型チェック)
+  → pnpm test        (ロジックのユニットテスト)
+  → pnpm run smoke   (build → scripts/serve.js → Playwright headless で画面のテスト)
+  （ふだんは pnpm run check:quick、PR の前は3つまとめた pnpm run check:all）
   → 全部緑 → コミット → 次のタスク
   → 赤 → 修正(ただし10-2のガードレール内で)
 ```
 
-`deno task smoke`
+`pnpm run smoke`
 は本番同等ビルド(`dist/`)に対して実行する。
 **確認が通った時だけ公開する**（改訂34）: GitHub Actions の `check`（`.github/workflows/ci.yml`）が、PR でも main でも
 同じ `pnpm run check:all`（型・書き方・単体テスト・build・画面のテスト）を流す。main で `check` が通った時だけ、
-その `dist/` を Cloudflare Workers と GitHub Pages に公開する。PR では公開しない。手動の公開し直し（workflow_dispatch）も `check` を通る。
+その `dist/` を Cloudflare Workers と GitHub Pages に公開する。main の公開は途中で止めずに1つずつ流し、main がもう先に進んでいたら古い中身は公開しない。PR では公開しない。手動の公開し直し（workflow_dispatch）も `check` を通る。
 
 ### 10-2. ガードレール(前作の敗因を遮断する)
 
