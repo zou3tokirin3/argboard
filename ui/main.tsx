@@ -936,41 +936,6 @@ function UiVariantBadge() {
   );
 }
 
-// ── (旧) CaptureFloat ────────────────────────────────────
-function _CaptureFloat() {
-  const open = captureFloatOpen.value;
-  return (
-    <div class={`capture-float${open ? " capture-float--open" : ""}`}>
-      <button
-        type="button"
-        class="capture-float__toggle"
-        data-testid="capture-float-toggle"
-        aria-label={open ? t("main.capture.close") : t("main.capture.add")}
-        title={open ? t("main.capture.close") : t("main.capture.add")}
-        aria-expanded={open}
-        onClick={() => {
-          captureFloatOpen.value = !open;
-          if (!open) {
-            requestAnimationFrame(() => {
-              const el = document.querySelector<HTMLElement>(
-                '.capture-float [data-testid="capture-input"]',
-              );
-              el?.focus();
-            });
-          }
-        }}
-      >
-        {open ? <XIcon /> : <PlusIcon />}
-      </button>
-      {open ? (
-        <div class="capture-float__body">
-          <Capture wide={true} />
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 function AppShell() {
   return (
     <div class="app-shell">
@@ -993,54 +958,6 @@ function ProjectBootstrap() {
   return <AppShell />;
 }
 
-function isUsableControl(el: HTMLElement | null): el is HTMLElement {
-  if (!el) return false;
-  if (el.closest("[inert]")) return false;
-  if (el instanceof HTMLButtonElement && el.disabled) return false;
-  if (el instanceof HTMLInputElement && el.disabled) return false;
-  return true;
-}
-
-/** Capture-float → search. Mac Tab otherwise leaves the page. */
-function chromeTabCycle(): HTMLElement[] {
-  const capture = document.querySelector<HTMLElement>(
-    '.capture-float [data-testid="capture-input"]',
-  );
-  const search = document.querySelector<HTMLElement>(
-    '.search input[type="search"]',
-  );
-  return [capture, search].filter(isUsableControl);
-}
-
-function moveChromeTab(event: KeyboardEvent): boolean {
-  if (event.key !== "Tab") return false;
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) return false;
-
-  if (target.closest(".skip-link") && !event.shiftKey) {
-    event.preventDefault();
-    captureFloatOpen.value = true;
-    requestAnimationFrame(() => {
-      const el = document.querySelector<HTMLElement>(
-        '.capture-float [data-testid="capture-input"]',
-      );
-      el?.focus();
-    });
-    return true;
-  }
-
-  const items = chromeTabCycle();
-  if (items.length < 2) return false;
-  const index = items.findIndex((el) => el === target || el.contains(target));
-  if (index < 0) return false;
-  event.preventDefault();
-  const next = event.shiftKey
-    ? items[(index - 1 + items.length) % items.length]!
-    : items[(index + 1) % items.length]!;
-  next.focus();
-  return true;
-}
-
 function App() {
   useAppTitle();
   useEffect(() => {
@@ -1054,7 +971,6 @@ function App() {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (moveChromeTab(event)) return;
       if (event.key === "Escape" && pendingCardDeleteIds.value.length) {
         event.preventDefault();
         pendingCardDeleteIds.value = [];
