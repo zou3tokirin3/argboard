@@ -133,7 +133,11 @@ export function relatedSpecs(base) {
         }
       }
     }
-    if (!found) wide.push(file);
+    if (!found) {
+      // どの画面に効くか決められない（ui/state.ts・文言など）ので、全部流す。
+      wide.push(file);
+      for (const s of specs) add(s.file, `${file} (広く効くファイル)`);
+    }
   }
   const touchesApp = changed.some(
     (f) =>
@@ -180,7 +184,7 @@ if (picked.size === 0)
   console.log("  なし（アプリのファイルは変わっていない）");
 if (wide.length) {
   console.log(
-    `  広く効くファイル: ${wide.join(", ")}\n  → 関係する画面テストを決められない。PR の前に pnpm run check:all を流す。`,
+    `  広く効くファイル: ${wide.join(", ")} → 関係する画面を決められないので、画面テストを全部流す。`,
   );
 }
 if (process.argv.includes("--list")) process.exit(0);

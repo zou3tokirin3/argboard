@@ -15,7 +15,7 @@ T103は段階実装中。抽出済み画面だけを厳密に検査し、後続�
 
 - ふだん（直すたび）: `pnpm run check:quick`。lint・型・単体テストと、変えたファイルに関係する画面テストだけを流す。1分以内が目安。
 - 全部（PR を出す前・公開の前）: `pnpm run check:all`。check・test・smoke をすべて流す。
-- `check:quick` が「広く効くファイル」と出したら（`ui/state.ts` や文言など）、関係する画面テストを決められていない。早めに `check:all` を流す。
+- `check:quick` は、どの画面に効くか決められないファイル（`ui/state.ts` や文言など）を変えたときは、画面テストを全部流す。
 - 画面テストは並べて走る。`test` とサーバーは `tests/app-server.ts` から使い、ポート・保存データ・ファイル名をテストどうしで取り合わない。
 - 待つときは状態が変わるまで待つ。決め打ちの待ち（`waitForTimeout`）は足さない。
 - 画像の置き場所: 手で撮った画像は `test-results/` の直下に置く（テストが消すのは `test-results/playwright/` だけ）。PR に残す画像は `docs/**/media/` へ。
