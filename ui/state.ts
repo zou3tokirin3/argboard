@@ -52,6 +52,7 @@ import {
   viewThrough,
   withBirthEvents,
 } from "./project.ts";
+import { repairProject } from "./project-repair.ts";
 import { hasStoryWhen } from "./story-when.ts";
 import {
   diffOps,
@@ -1050,7 +1051,11 @@ async function activateProject(next: Project): Promise<void> {
   clearSearchKeyword();
   clearAllMediaObjectUrls();
   // Snapshot missing births before open so later edits can rewind text/labels.
-  const birthed = withBirthEvents(migrateProjectUi(next));
+  // Data saved by an older import may have odd field types; fix them so the
+  // screens can draw, without dropping what was written.
+  const birthed = withBirthEvents(
+    migrateProjectUi(repairProject(next).project),
+  );
   const opened = appendEvent(birthed, {
     type: "project_opened",
     at: Date.now(),

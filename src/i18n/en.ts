@@ -355,4 +355,6 @@ export const en = {
   "project.history.foundViaCleared": "Removed discovery origin · {title}",
   "project.import.invalidJson": "Could not read as JSON",
   "project.import.unsupported": "Unsupported format or version",
+  "project.import.broken":
+    "Could not import. Some cards or threads in the file are in a shape that cannot be fixed",
 } satisfies Messages;

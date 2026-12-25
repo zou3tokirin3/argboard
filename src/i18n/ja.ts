@@ -349,6 +349,8 @@ export const ja = {
   "project.history.foundViaCleared": "発見元を外す · {title}",
   "project.import.invalidJson": "JSONとして読めません",
   "project.import.unsupported": "未対応の形式か version です",
+  "project.import.broken":
+    "読み込めませんでした。ファイルの中に、形がちがっていて直せないカードや糸があります",
 } as const;
 
 export type Messages = { [K in keyof typeof ja]: string };

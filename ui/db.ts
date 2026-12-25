@@ -81,15 +81,19 @@ export const store: Store = {
       "readonly",
       (objectStore) => objectStore.getAll(),
     );
-    return projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      cardCount: project.cards.length,
-      updatedAt: Math.max(
-        project.createdAt,
-        ...project.cards.map((card) => card.foundAt),
-      ),
-    }));
+    return projects.map((project) => {
+      // Odd data from an older import must not stop the app from opening.
+      const cards = Array.isArray(project.cards) ? project.cards : [];
+      return {
+        id: project.id,
+        name: project.name,
+        cardCount: cards.length,
+        updatedAt: Math.max(
+          project.createdAt,
+          ...cards.map((card) => Number(card?.foundAt) || 0),
+        ),
+      };
+    });
   },
   async loadProject(id) {
     return (

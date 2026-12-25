@@ -1,5 +1,6 @@
 import { t } from "../src/i18n/index.ts";
 import { dimsForCardId } from "./node-size.ts";
+import { repairProject } from "./project-repair.ts";
 import { hasStoryWhen } from "./story-when.ts";
 import { FRAME_TITLE_MAX, isFrame, sanitizeFrame } from "./sync.ts";
 import { normalizeTag } from "./tags.ts";
@@ -821,7 +822,9 @@ export function parseProjectJson(text: string): Project {
     !Array.isArray(p.boards)
   )
     throw new Error(t("project.import.unsupported"));
-  const { share: _, ...project } = data as Project;
+  const repaired = repairProject(data as Project);
+  if (repaired.dropped > 0) throw new Error(t("project.import.broken"));
+  const { share: _, ...project } = repaired.project;
   return {
     ...project,
     boards: project.boards.map((board) => {
