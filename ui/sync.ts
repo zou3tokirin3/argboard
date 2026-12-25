@@ -31,6 +31,42 @@ export const isEntityId = (v: unknown): v is string =>
   v.length > 0 &&
   v.length <= 100 &&
   !["__proto__", "constructor", "prototype"].includes(v);
+/** The longest text the room server takes in one field (title, note, URL, …). */
+export const SHARE_TEXT_MAX = 20000;
+/** The largest message the room server takes. */
+export const SHARE_MESSAGE_BYTES_MAX = 256 * 1024;
+/** Card fields that travel to the room. Others (like `image`) stay on this device. */
+export const SHARED_CARD_FIELDS = [
+  "id",
+  "title",
+  "body",
+  "url",
+  "ogpImage",
+  "storyWhen",
+  "storyUntil",
+  "foundVia",
+  "foundAt",
+  "role",
+  "size",
+  "outcome",
+  "tags",
+] as const;
+export type SharedCardField = (typeof SHARED_CARD_FIELDS)[number];
+/**
+ * A new `Card` field must be listed above (or be kept local like `image`);
+ * otherwise this line stops the build, so it cannot be dropped by mistake.
+ */
+export const SHARED_CARD_FIELDS_COMPLETE: [
+  Exclude<keyof Card, SharedCardField | "image">,
+] extends [never]
+  ? true
+  : never = true;
+export const pickSharedCard = (card: Card) =>
+  Object.fromEntries(
+    Object.entries(card).filter(([f]) =>
+      (SHARED_CARD_FIELDS as readonly string[]).includes(f),
+    ),
+  ) as Card;
 export const FRAME_TITLE_MAX = 200;
 /** Drop an unknown color and keep the frame. Older files stay readable. */
 export function sanitizeFrame(v: unknown): unknown {
@@ -69,7 +105,7 @@ export function stripForShare(p: Project) {
   return {
     name: p.name,
     links: p.links,
-    cards: p.cards.map(({ image: _, ...card }) => card),
+    cards: p.cards.map(pickSharedCard),
     positions: p.boards[0]?.positions ?? {},
     frames: p.boards[0]?.frames ?? [],
   };

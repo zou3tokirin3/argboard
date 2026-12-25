@@ -1,13 +1,30 @@
 import { t } from "../src/i18n/index.ts";
-import { type OrderedOp, receiveOps, type SyncOp } from "./sync.ts";
+import { refreshHeld, splitPending } from "./share-hold.ts";
+import {
+  type OrderedOp,
+  receiveOps,
+  SHARE_MESSAGE_BYTES_MAX,
+  type SyncOp,
+} from "./sync.ts";
 import type { Project } from "./types.ts";
 
 /** One active project; switching closes the socket and cancels reconnects. */
 export function connectRoom(
   read: () => Project,
   write: (p: Project) => void,
-  status: (s: string) => void,
+  report: (s: string) => void,
+  /** True while the room refuses our changes, so the screen can say so. */
+  onStuck?: (stuck: boolean) => void,
 ) {
+  let stuck = false;
+  const status = (s: string) => report(stuck ? t("sync.status.stopped") : s);
+  const setStuck = (next: boolean) => {
+    if (stuck === next) return;
+    stuck = next;
+    // Back to the short wait once the room takes our changes again.
+    if (!next) delay = 500;
+    onStuck?.(next);
+  };
   let socket: WebSocket | undefined,
     timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false,
@@ -20,10 +37,31 @@ export function connectRoom(
       base.share!.pending.length > 0 ||
       base.share!.seq !== (base.share!.frameSeq ?? 0);
   let catchup: OrderedOp[] = [],
-    sent = new Set<string>();
+    sent = new Set<string>(),
+    // Everything the room has shown us on this connection.
+    known = new Set<string>();
   const flush = () => {
     if (!ready || socket?.readyState !== WebSocket.OPEN) return;
-    const pending = read().share!.pending.filter((o) => !sent.has(o.oid));
+    let local = read();
+    const waiting = local.share!.pending;
+    // Another tab of this browser may hand back changes the room already has.
+    const fresh = waiting.filter((o) => !known.has(o.oid));
+    if (fresh.length !== waiting.length)
+      local = { ...local, share: { ...local.share!, pending: fresh } };
+    // A held change that has been shortened can go now, as it is now.
+    const refreshed = refreshHeld(local);
+    if (refreshed !== waiting) {
+      local = { ...local, share: { ...local.share!, pending: refreshed } };
+      write(local);
+    }
+    // Changes the room would refuse stay here; they must not block the rest.
+    const pending = splitPending(local.share!.pending).send.filter(
+      (o) => !sent.has(o.oid),
+    );
+    if (!pending.length && stuck) {
+      setStuck(false);
+      status(t("sync.status.connected"));
+    }
     let ops: SyncOp[] = [];
     // Keep the existing server input byte limit as well as the operation limit.
     const overhead = JSON.stringify({ t: "push", ops: [] }).length;
@@ -36,7 +74,10 @@ export function connectRoom(
     };
     for (const o of pending) {
       const size = new TextEncoder().encode(JSON.stringify(o)).length;
-      if (ops.length && (ops.length === 500 || bytes + size + 1 > 256 * 1024))
+      if (
+        ops.length &&
+        (ops.length === 500 || bytes + size + 1 > SHARE_MESSAGE_BYTES_MAX)
+      )
         send();
       bytes += size + (ops.length ? 1 : 0);
       ops.push(o);
@@ -50,6 +91,7 @@ export function connectRoom(
     status(t("sync.status.offline"));
     if (navigator.onLine === false) return;
     sent = new Set();
+    known = new Set();
     catchup = [];
     try {
       const url = new URL(`/api/rooms/${read().share!.room}`, location.origin);
@@ -66,11 +108,19 @@ export function connectRoom(
         try {
           const m = JSON.parse(event.data);
           if (m.t === "error") {
+            // The room refused a push. Say so in plain words and try again
+            // later on a fresh connection, which also catches up again.
             ready = false;
-            status(t("sync.status.errorDetail", { error: m.error }));
+            setStuck(true);
+            status(t("sync.status.offline"));
+            ws.onclose = null;
+            ws.close();
+            timer = setTimeout(connect, delay);
+            delay = Math.min(delay * 2, 30000);
             return;
           }
           if (m.t !== "ops" || !Array.isArray(m.ops)) return;
+          for (const o of m.ops as OrderedOp[]) known.add(o.oid);
           if (replay && !rebuilding) {
             if (m.ops.length) return;
             rebuilding = true;
@@ -101,10 +151,15 @@ export function connectRoom(
             replay = false;
             catchup = [];
             ready = true;
-            delay = 500;
+            // Keep backing off while the room keeps refusing our changes.
+            if (!stuck) delay = 500;
             status(t("sync.status.connected"));
             flush();
           } else {
+            if (stuck && m.ops.some((o: SyncOp) => sent.has(o.oid))) {
+              setStuck(false);
+              status(t("sync.status.connected"));
+            }
             const result = receiveOps(base, read(), m.ops);
             base = result[0];
             write(result[1]);

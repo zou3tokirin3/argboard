@@ -10,7 +10,7 @@ const root = path.join(
 );
 
 // Keep in sync with ui/release.ts
-const APP_RELEASE = "0.106";
+const APP_RELEASE = "0.107";
 const APP_PREVIEW = null;
 
 function appTitle(branch) {

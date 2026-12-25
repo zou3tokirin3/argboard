@@ -1,7 +1,7 @@
 import { computed, signal } from "@preact/signals";
 import { t } from "../src/i18n/index.ts";
 import type { ParsedCapture } from "./capture-notation.ts";
-import { store as defaultStore, type Store } from "./db.ts";
+import { store as defaultStore, onSavedInOtherTab, type Store } from "./db.ts";
 import { projectToMarkdown } from "./export-markdown.ts";
 import { compressImage } from "./image-compress.ts";
 import {
@@ -52,6 +52,8 @@ import {
   viewThrough,
   withBirthEvents,
 } from "./project.ts";
+import { repairProject } from "./project-repair.ts";
+import { heldItems } from "./share-hold.ts";
 import { hasStoryWhen } from "./story-when.ts";
 import {
   diffOps,
@@ -59,8 +61,10 @@ import {
   parseJoinHash,
   queueOps,
   randomRoom,
+  SHARE_TEXT_MAX,
 } from "./sync.ts";
 import { connectRoom } from "./sync-client.ts";
+import { rebaseProject } from "./tab-merge.ts";
 import { attachTag, detachTag, normalizeTag, replaceTag } from "./tags.ts";
 import type { ThoughtOutcome } from "./thought-outcome.ts";
 import type {
@@ -152,8 +156,8 @@ export const searchKeyword = signal<string | null>(null);
 /** Session-only: the keyword input is open. Not persisted. */
 export const keywordEditing = signal(false);
 const SEARCH_KEYWORD_MAX = 200;
-/** Keep in sync with src/room-protocol.ts str(…, 20000). */
-const CARD_BODY_MAX = 20000;
+/** The room server takes up to this many characters per field. */
+const CARD_BODY_MAX = SHARE_TEXT_MAX;
 
 /** While viewing a reference image: dig = finding, thought = 考察. Both keep foundVia. */
 export type ImageReferenceCaptureMode = "dig" | "thought";
@@ -591,7 +595,10 @@ function confirmUnsaved(event: BeforeUnloadEvent): void {
   event.returnValue = "";
 }
 const persistQueue = createPersistQueue({
-  saveProject: (snapshot) => store.saveProject(snapshot),
+  async saveProject(snapshot) {
+    const saved = await store.saveProject(snapshot);
+    if (saved && saved !== snapshot) takeOtherTabChanges(snapshot, saved);
+  },
   onStatus(status) {
     saveStatus.value = status.kind === "idle" ? "saved" : status.kind;
     saveStatusProject.value =
@@ -605,6 +612,39 @@ const persistQueue = createPersistQueue({
     else window.removeEventListener("beforeunload", confirmUnsaved);
   },
 });
+
+/**
+ * Another tab of this browser saved this project after we read it, and the
+ * save just kept both tabs' changes (`saved`). Show that here too, along with
+ * anything edited here while the save was running.
+ */
+function takeOtherTabChanges(snapshot: Project, saved: Project): void {
+  const current = project.value;
+  if (current?.id !== saved.id) return;
+  const next =
+    current === snapshot ? saved : rebaseProject(snapshot, current, saved);
+  project.value = next;
+  syncBaseline = structuredClone(next);
+  upsertSummary(next);
+  if (next !== saved) void persistQueue.enqueue(next);
+  // The other tab turned sharing on or off.
+  if (next.share?.room !== current.share?.room) startSync();
+  // Send what the other tab left waiting; the room ignores repeats.
+  else connection?.flush();
+}
+
+let listeningToOtherTabs = false;
+/** When another tab saves the open project, save ours too, which merges. */
+function listenToOtherTabs(): void {
+  if (listeningToOtherTabs) return;
+  listeningToOtherTabs = true;
+  onSavedInOtherTab((id) => {
+    const current = project.value;
+    if (current?.id === id) void persistQueue.enqueue(current);
+    // The open project's line in the list is updated when the merge lands.
+    else void refreshSummaries();
+  });
+}
 
 export function retrySave(): Promise<void> {
   return persistQueue.retry();
@@ -941,6 +981,16 @@ function upsertSummary(next: Project): void {
 let syncBaseline: Project | null = null;
 let connection: ReturnType<typeof connectRoom> | undefined;
 export const syncStatus = signal(t("sync.status.offline"));
+/** The room keeps refusing our changes; the screen says so in plain words. */
+export const shareStuck = signal(false);
+/** Changes that are too long for the room. They stay here until shortened. */
+export const shareHeld = computed(() =>
+  project.value?.share ? heldItems(project.value) : [],
+);
+/** Connect again now, for the “try again” button. */
+export function retrySync(): void {
+  startSync();
+}
 let clientId = "",
   opCounter = 0;
 const identify = (op: Op) => {
@@ -957,6 +1007,7 @@ function startSync(): void {
   connection?.close();
   connection = undefined;
   syncStatus.value = t("sync.status.offline");
+  shareStuck.value = false;
   syncBaseline = project.value ? structuredClone(project.value) : null;
   if (
     project.value?.share &&
@@ -968,6 +1019,9 @@ function startSync(): void {
       saveSynced,
       (s) => {
         syncStatus.value = s;
+      },
+      (stuck) => {
+        shareStuck.value = stuck;
       },
     );
   }
@@ -1050,7 +1104,11 @@ async function activateProject(next: Project): Promise<void> {
   clearSearchKeyword();
   clearAllMediaObjectUrls();
   // Snapshot missing births before open so later edits can rewind text/labels.
-  const birthed = withBirthEvents(migrateProjectUi(next));
+  // Data saved by an older import may have odd field types; fix them so the
+  // screens can draw, without dropping what was written.
+  const birthed = withBirthEvents(
+    migrateProjectUi(repairProject(next).project),
+  );
   const opened = appendEvent(birthed, {
     type: "project_opened",
     at: Date.now(),
@@ -1069,6 +1127,11 @@ export function selectCardFromStream(cardId: string): void {
     revealCardId.value = null;
     return;
   }
+  openCard(cardId);
+}
+
+/** Select a card and show it, also when it is already selected. */
+export function openCard(cardId: string): void {
   if (exploreComposeCardId.value && exploreComposeCardId.value !== cardId) {
     closeExploreCompose();
   }
@@ -1120,6 +1183,7 @@ export async function joinFromHash(): Promise<boolean> {
 }
 
 export async function initialize(): Promise<void> {
+  listenToOtherTabs();
   if (await joinFromHash()) return;
   let summaries = await store.listProjects();
   if (summaries.length === 0) {

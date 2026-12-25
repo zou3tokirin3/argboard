@@ -85,6 +85,8 @@
 | 共有 | 同じプロジェクトを複数人で編集できる状態。 | `Project.share`、`BoardRoom` | 公開、共同編集 |
 | ローカル | このブラウザだけに保存している状態。 | `Project.share` なし | オフライン（通信が切れた状態を指します） |
 | 招待リンク | 参加するためのURL。知っている人は誰でも編集できます。 | `#join=<room>` | 共有キー |
+| 共有が止まっています | 共有の相手に変更が届かない状態。画面の上に出します。変更はこのブラウザに残ります。 | `shareStuck`（`ui/share-notice.tsx`） | 同期エラー、Error |
+| 共有できていない変更 | 長すぎて共有の部屋が受け取らない変更。このブラウザに残し、短くすると届きます。上限は1つの欄につき20,000字です。 | `shareHeld`、`SHARE_TEXT_MAX`（`ui/sync.ts`） | |
 | JSONを書き出す / 読み込む | プロジェクトのバックアップと復元。画像も含めて zip に書き出し、JSON または zip を読み込みます。 | `Project.version`（`1`）、`exportProject` / `importProjectFromFile` | |
 | AI向けの文章（Markdown） | つながり・枠・カードの中身を `.md` にまとめたもの。画像は含みません。読み込みはできません。 | `ui/export-markdown.ts`（`projectToMarkdown`） | |
 

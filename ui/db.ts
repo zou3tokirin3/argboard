@@ -1,3 +1,4 @@
+import { rebaseProject } from "./tab-merge.ts";
 import type { Project } from "./types.ts";
 
 export type MediaRecord = {
@@ -11,7 +12,11 @@ export interface Store {
     { id: string; name: string; cardCount: number; updatedAt: number }[]
   >;
   loadProject(id: string): Promise<Project | null>;
-  saveProject(project: Project): Promise<void>;
+  /**
+   * Resolves with what was saved: `project` itself, or, when another tab
+   * saved this project in the meantime, both tabs' changes together.
+   */
+  saveProject(project: Project): Promise<Project | undefined>;
   deleteProject(id: string): Promise<void>;
   requestPersistence(): Promise<boolean>;
   putMedia(record: MediaRecord): Promise<void>;
@@ -25,6 +30,39 @@ const DB_NAME = "argboard";
 const DB_VERSION = 2;
 const STORE_NAME = "projects";
 const MEDIA_STORE = "media";
+
+/*
+ * Two tabs of this browser share the same saved copy. Remember the copy this
+ * tab last read or wrote; if the saved one is different when we save, the
+ * other tab wrote in between, and we keep both tabs' changes (tab-merge.ts).
+ * Each write is announced so the other tab reads it again.
+ */
+const lastSeen = new Map<string, string>();
+let channel: BroadcastChannel | null | undefined;
+function savedChannel(): BroadcastChannel | null {
+  if (channel === undefined)
+    channel =
+      typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+        ? new BroadcastChannel("argboard.saved")
+        : null;
+  return channel;
+}
+/** Call `listener` with the project id whenever another tab saved it. */
+export function onSavedInOtherTab(listener: (id: string) => void): void {
+  savedChannel()?.addEventListener("message", (event) => {
+    const id = (event as MessageEvent<{ id?: unknown }>).data?.id;
+    if (typeof id === "string") listener(id);
+  });
+}
+/** What decides whether a write is needed; the place in the room is per tab. */
+const content = (p: Project) =>
+  JSON.stringify({
+    ...p,
+    share: p.share && {
+      room: p.share.room,
+      pending: p.share.pending.map((o) => o.oid).sort(),
+    },
+  });
 
 /** Test/diagnostics: how many times `requestPersistence` was invoked. */
 let persistenceRequestCount = 0;
@@ -59,10 +97,18 @@ async function transact<T>(
   return await new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, mode);
     const request = operation(transaction.objectStore(storeName));
-    request.onsuccess = () => resolve(request.result);
+    // A write can still fail after its request succeeded (for example when
+    // storage runs out at commit). Report success only once it is final.
+    transaction.oncomplete = () => {
+      database.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
-    transaction.oncomplete = () => database.close();
     transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error ?? new DOMException("aborted", "AbortError"));
+    };
   });
 }
 
@@ -73,31 +119,74 @@ export const store: Store = {
       "readonly",
       (objectStore) => objectStore.getAll(),
     );
-    return projects.map((project) => ({
-      id: project.id,
-      name: project.name,
-      cardCount: project.cards.length,
-      updatedAt: Math.max(
-        project.createdAt,
-        ...project.cards.map((card) => card.foundAt),
-      ),
-    }));
+    return projects.map((project) => {
+      // Odd data from an older import must not stop the app from opening.
+      const cards = Array.isArray(project.cards) ? project.cards : [];
+      return {
+        id: project.id,
+        name: project.name,
+        cardCount: cards.length,
+        updatedAt: Math.max(
+          project.createdAt,
+          ...cards.map((card) => Number(card?.foundAt) || 0),
+        ),
+      };
+    });
   },
   async loadProject(id) {
-    return (
-      (await transact<Project | undefined>(
-        STORE_NAME,
-        "readonly",
-        (objectStore) => objectStore.get(id),
-      )) ?? null
+    const project = await transact<Project | undefined>(
+      STORE_NAME,
+      "readonly",
+      (objectStore) => objectStore.get(id),
     );
+    if (project) lastSeen.set(id, JSON.stringify(project));
+    return project ?? null;
   },
   async saveProject(project) {
-    await transact<IDBValidKey>(STORE_NAME, "readwrite", (objectStore) =>
-      objectStore.put(project),
-    );
+    let saved = project,
+      text = "",
+      wrote = false,
+      failure: unknown;
+    // Read and write in one transaction, so no other tab can write in between.
+    const saving = transact<unknown>(STORE_NAME, "readwrite", (objectStore) => {
+      const read = objectStore.get(project.id);
+      read.onsuccess = () => {
+        try {
+          check();
+        } catch (error) {
+          // Merging failed and nothing was written: report it, never "saved".
+          failure = error;
+          objectStore.transaction.abort();
+        }
+      };
+      const check = () => {
+        const stored = read.result as Project | undefined;
+        const storedText = stored ? JSON.stringify(stored) : undefined;
+        const last = lastSeen.get(project.id);
+        text = JSON.stringify(project);
+        if (stored && last !== undefined && storedText !== last) {
+          saved = rebaseProject(JSON.parse(last), project, stored);
+          text = JSON.stringify(saved);
+          if (content(saved) === content(stored)) {
+            // Nothing of ours to add: take theirs and do not write again.
+            text = storedText!;
+            return;
+          }
+        } else if (text === storedText) return;
+        objectStore.put(saved);
+        wrote = true;
+      };
+      return read;
+    });
+    await saving.catch((error) => {
+      throw failure ?? error;
+    });
+    lastSeen.set(project.id, text);
+    if (wrote) savedChannel()?.postMessage({ id: project.id });
+    return saved;
   },
   async deleteProject(id) {
+    lastSeen.delete(id);
     await store.deleteMediaForProject(id);
     await transact<undefined>(STORE_NAME, "readwrite", (objectStore) =>
       objectStore.delete(id),

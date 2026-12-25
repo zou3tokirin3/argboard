@@ -339,6 +339,30 @@ export const en = {
   "sync.status.connected": "Connected",
   "sync.status.error": "Sync error",
   "sync.status.errorDetail": "Sync error: {error}",
+  "sync.status.stopped": "Sharing has stopped",
+  "shareNotice.stopped":
+    "Sharing has stopped. Your changes are still saved in this browser.",
+  "shareNotice.retry": "Try again",
+  "shareNotice.held":
+    "Some changes are not shared yet. They are still saved in this browser. Shorten them to share them.",
+  "shareNotice.card.title":
+    "The title of “{title}” is too long ({count} characters; up to {max})",
+  "shareNotice.card.body":
+    "The note of “{title}” is too long ({count} characters; up to {max})",
+  "shareNotice.card.url":
+    "The source URL of “{title}” is too long ({count} characters; up to {max})",
+  "shareNotice.card.story":
+    "The story time of “{title}” is too long ({count} characters; up to {max})",
+  "shareNotice.card.tags":
+    "A tag of “{title}” is too long ({count} characters; up to {max})",
+  "shareNotice.card.other": "“{title}” is too large to send",
+  "shareNotice.link":
+    "A thread’s short note is too long ({count} characters; up to {max})",
+  "shareNotice.name":
+    "The project name is too long ({count} characters; up to {max})",
+  "shareNotice.other": "Some changes cannot be sent",
+  "shareNotice.more": "{count} more",
+  "shareNotice.open": "Open the card",
   "image.file.notImage": "Please choose an image file",
   "project.import.error": "Could not import",
   "project.history.cardFallback": "Card",
@@ -355,4 +379,6 @@ export const en = {
   "project.history.foundViaCleared": "Removed discovery origin · {title}",
   "project.import.invalidJson": "Could not read as JSON",
   "project.import.unsupported": "Unsupported format or version",
+  "project.import.broken":
+    "Could not import. Some cards or threads in the file are in a shape that cannot be fixed",
 } satisfies Messages;

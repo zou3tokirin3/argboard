@@ -3,6 +3,9 @@ import {
   isFrame,
   type Op,
   type OrderedOp,
+  SHARE_MESSAGE_BYTES_MAX,
+  SHARE_TEXT_MAX,
+  type SharedCardField,
   type SyncOp,
   sanitizeFrame,
 } from "../ui/sync.ts";
@@ -12,34 +15,36 @@ export { roomValid } from "../ui/sync.ts";
 
 const obj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
-const str = (v: unknown, n = 20000): v is string =>
+const str = (v: unknown, n = SHARE_TEXT_MAX): v is string =>
   typeof v === "string" && v.length <= n;
-const id = isEntityId;
+// Not named `id`: the client bundles this file too, next to many `id` variables.
+const entityId = isEntityId;
 const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
 const oneOf =
   (...values: string[]) =>
   (v: unknown) =>
     typeof v === "string" && values.includes(v);
 type Fields = Record<string, (v: unknown) => boolean>;
+// Same keys as SHARED_CARD_FIELDS, which decides what a client sends.
 const cardFields: Fields = {
-  id,
+  id: entityId,
   title: str,
   body: str,
   url: str,
   ogpImage: str,
   storyWhen: str,
   storyUntil: str,
-  foundVia: id,
+  foundVia: entityId,
   foundAt: num,
   role: oneOf("finding", "thought"),
   size: oneOf("m", "l"),
   outcome: oneOf("open", "held", "failed"),
   tags: (v) => Array.isArray(v) && v.length <= 500 && v.every((x) => str(x)),
-};
+} satisfies Record<SharedCardField, (v: unknown) => boolean>;
 const linkFields: Fields = {
-  id,
-  from: id,
-  to: id,
+  id: entityId,
+  from: entityId,
+  to: entityId,
   label: str,
   kind: oneOf("connects", "contradicts"),
   createdAt: num,
@@ -58,7 +63,7 @@ function validOp(v: unknown): Op {
   if (typeof v.k === "string" && !knownOps.includes(v.k))
     return v as unknown as Op;
   if (v.k === "name" && str(v.v)) return { k: "name", v: v.v };
-  if (!id(v.id)) throw Error("id");
+  if (!entityId(v.id)) throw Error("id");
   const value = v.v;
   if (v.k === "frame") {
     if (value === null) return { k: "frame", id: v.id, v: null };
@@ -128,12 +133,21 @@ function validOp(v: unknown): Op {
   }
   throw Error("op");
 }
+/** The same check the room makes, so a client can hold back what would be refused. */
+export function opAccepted(op: unknown): boolean {
+  try {
+    validOp(op);
+    return true;
+  } catch {
+    return false;
+  }
+}
 export function parseMessage(
   raw: string | ArrayBuffer,
 ): { t: "hello"; since: number } | { t: "push"; ops: SyncOp[] } {
   if (
     typeof raw !== "string" ||
-    new TextEncoder().encode(raw).length > 256 * 1024
+    new TextEncoder().encode(raw).length > SHARE_MESSAGE_BYTES_MAX
   ) {
     throw Error("message size/type");
   }
@@ -151,7 +165,7 @@ export function parseMessage(
   return {
     t: "push",
     ops: v.ops.map((o) => {
-      if (!obj(o) || !id(o.oid)) throw Error("oid");
+      if (!obj(o) || !entityId(o.oid)) throw Error("oid");
       return { oid: o.oid, op: validOp(o.op) };
     }),
   };

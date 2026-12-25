@@ -333,6 +333,28 @@ export const ja = {
   "sync.status.connected": "接続中",
   "sync.status.error": "同期エラー",
   "sync.status.errorDetail": "同期エラー: {error}",
+  "sync.status.stopped": "共有が止まっています",
+  "shareNotice.stopped":
+    "共有が止まっています。変更はこのブラウザに残っています。",
+  "shareNotice.retry": "もう一度つなぐ",
+  "shareNotice.held":
+    "共有できていない変更があります。このブラウザには残っています。短くすると、相手に届きます。",
+  "shareNotice.card.title":
+    "「{title}」のタイトルが長すぎます（{count}字。{max}字まで）",
+  "shareNotice.card.body":
+    "「{title}」のメモが長すぎます（{count}字。{max}字まで）",
+  "shareNotice.card.url":
+    "「{title}」の出典URLが長すぎます（{count}字。{max}字まで）",
+  "shareNotice.card.story":
+    "「{title}」の作中時間が長すぎます（{count}字。{max}字まで）",
+  "shareNotice.card.tags":
+    "「{title}」のタグが長すぎます（{count}字。{max}字まで）",
+  "shareNotice.card.other": "「{title}」が大きすぎて送れません",
+  "shareNotice.link": "糸のひとことが長すぎます（{count}字。{max}字まで）",
+  "shareNotice.name": "プロジェクト名が長すぎます（{count}字。{max}字まで）",
+  "shareNotice.other": "送れない変更があります",
+  "shareNotice.more": "ほか{count}件",
+  "shareNotice.open": "カードを開く",
   "image.file.notImage": "画像ファイルを選んでください",
   "project.import.error": "読み込めませんでした",
   "project.history.cardFallback": "カード",
@@ -349,6 +371,8 @@ export const ja = {
   "project.history.foundViaCleared": "発見元を外す · {title}",
   "project.import.invalidJson": "JSONとして読めません",
   "project.import.unsupported": "未対応の形式か version です",
+  "project.import.broken":
+    "読み込めませんでした。ファイルの中に、形がちがっていて直せないカードや糸があります",
 } as const;
 
 export type Messages = { [K in keyof typeof ja]: string };
