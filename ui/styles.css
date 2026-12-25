@@ -4340,55 +4340,6 @@
     }
   }
 
-  /* ── capture-float ──────────────────────────────────────── */
-  .capture-float {
-    position: fixed;
-    top: 12px;
-    left: 12px;
-    z-index: 50;
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .capture-float__toggle {
-    display: grid;
-    place-items: center;
-    width: 36px;
-    height: 36px;
-    border: 1px solid var(--line-strong);
-    border-radius: 50%;
-    padding: 0;
-    background: var(--bg-soft);
-    color: var(--ink);
-    cursor: pointer;
-    font: 600 var(--text-xl)/1 "IBM Plex Mono", monospace;
-    box-shadow: 0 1px 4px var(--shadow-a15);
-    transition: background 0.1s;
-  }
-  .capture-float__toggle:hover {
-    background: var(--accent-soft);
-  }
-  .capture-float__body {
-    margin-top: var(--space-2);
-    background: var(--bg);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-sm);
-    box-shadow: 0 2px 12px var(--shadow-a18);
-    padding: var(--space-2);
-    min-width: 280px;
-    max-width: 360px;
-  }
-  .capture-float__body .capture-block {
-    width: 100%;
-    margin: 0;
-  }
-  @media (max-width: 800px) {
-    .capture-float__body {
-      min-width: calc(100vw - 24px);
-      max-width: calc(100vw - 24px);
-    }
-  }
-
   /* ── ui variant badge ───────────────────────────────────── */
   .ui-variant-badge {
     position: fixed;
@@ -4706,7 +4657,6 @@
     .stream__branch-toggle,
     .inspector__tag-chip-remove,
     .inspector__outcome-toggle-btn,
-    .capture-float__toggle,
     .side-capture-btn,
     .right-panel-b__toggle,
     .install-tip button,
@@ -4915,6 +4865,8 @@
     .workspace--board.is-side-rail .side-panel,
     .workspace--board.is-side-wide .side-panel {
       top: 0;
+      /* 下の記録欄にかぶせない（高さは main.tsx が --phone-dock-h に入れる） */
+      bottom: var(--phone-dock-h, 0px);
     }
     .contemplate-main,
     .contemplate-main.is-chrono-open {
