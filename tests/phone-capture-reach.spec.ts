@@ -103,11 +103,11 @@ for (const viewport of [
         );
         const input = page.getByTestId("capture-input");
         await expect(input).toBeVisible();
-        expect(await isOnTop(page, "capture-input")).toBe(true);
+        await expect.poll(() => isOnTop(page, "capture-input")).toBe(true);
 
         // 帯を閉じても、記録欄は押せる。
         await page.getByTestId("install-tip-dismiss").tap();
-        expect(await isOnTop(page, "capture-input")).toBe(true);
+        await expect.poll(() => isOnTop(page, "capture-input")).toBe(true);
 
         const before = await cardTitles(page);
         await input.tap();
@@ -139,13 +139,13 @@ for (const viewport of [
         // 作中時間を開いても、記録欄は押せて、ログの下に隠れない。
         await page.getByTestId("capture-story-toggle").tap();
         await expect(page.getByTestId("capture-story-when")).toBeVisible();
-        expect(await isOnTop(page, "capture-story-when")).toBe(true);
-        expect(await isOnTop(page, "capture-input")).toBe(true);
+        await expect.poll(() => isOnTop(page, "capture-story-when")).toBe(true);
+        await expect.poll(() => isOnTop(page, "capture-input")).toBe(true);
 
         // 開き直しても、同じように押せる。
         await page.reload();
         await expect(input).toBeVisible();
-        expect(await isOnTop(page, "capture-input")).toBe(true);
+        await expect.poll(() => isOnTop(page, "capture-input")).toBe(true);
         await input.tap();
         await expect(input).toBeFocused();
       });
