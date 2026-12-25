@@ -19,7 +19,7 @@ const ROWS = [
   },
   { key: "bodyFiles", label: "本体ファイル数", format: (n) => String(n) },
   { key: "testLines", label: "テスト行数", format: (n) => String(n) },
-  { key: "smokeCount", label: "スモーク本数", format: (n) => String(n) },
+  { key: "smokeCount", label: "画面テスト本数", format: (n) => String(n) },
   {
     key: "gzipBytes",
     label: "配布サイズ（gzip）",
@@ -82,11 +82,13 @@ function countOperations(tsxFiles) {
   return ids.size;
 }
 
-function countSmoke(smokeSrc) {
-  const marks = new Set(
-    [...smokeSrc.matchAll(/\/\/\s*([①②③④⑤⑥⑦⑧⑨⑩])/g)].map((m) => m[1]),
-  );
-  return marks.size;
+// tests/*.spec.ts の test(...) の数（test.skip などを含む）。
+function countSpecs(specTexts) {
+  let n = 0;
+  for (const text of specTexts) {
+    n += [...text.matchAll(/^\s*test(?:\.\w+)?\(/gm)].length;
+  }
+  return n;
 }
 
 function run(cmd, cwd) {
@@ -216,8 +218,14 @@ function measure(reader) {
 
   const unitNames = reader.list("tests/unit");
   let testLines = 0;
-  const smokeSrc = reader.read("tests/smoke.ts") ?? "";
-  testLines += lineCount(smokeSrc);
+  const specTexts = [];
+  for (const name of reader.list("tests")) {
+    if (!/\.(ts|mjs)$/.test(name)) continue;
+    const text = reader.read(`tests/${name}`);
+    if (text == null) continue;
+    testLines += lineCount(text);
+    if (name.endsWith(".spec.ts")) specTexts.push(text);
+  }
   for (const name of unitNames) {
     const text = reader.read(`tests/unit/${name}`);
     if (text == null) continue;
@@ -232,7 +240,7 @@ function measure(reader) {
     bodyLinesTs,
     bodyFiles,
     testLines,
-    smokeCount: countSmoke(smokeSrc),
+    smokeCount: countSpecs(specTexts),
     gzipBytes: reader.gzip(),
     operations: countOperations(tsxTexts),
     concepts: countConcepts(typesSrc, stateSrc),
