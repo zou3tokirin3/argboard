@@ -59,10 +59,18 @@ async function transact<T>(
   return await new Promise((resolve, reject) => {
     const transaction = database.transaction(storeName, mode);
     const request = operation(transaction.objectStore(storeName));
-    request.onsuccess = () => resolve(request.result);
+    // A write can still fail after its request succeeded (for example when
+    // storage runs out at commit). Report success only once it is final.
+    transaction.oncomplete = () => {
+      database.close();
+      resolve(request.result);
+    };
     request.onerror = () => reject(request.error);
-    transaction.oncomplete = () => database.close();
     transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error ?? new DOMException("aborted", "AbortError"));
+    };
   });
 }
 
