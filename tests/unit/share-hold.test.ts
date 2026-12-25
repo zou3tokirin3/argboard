@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { parseMessage, sequenceOps } from "../../src/room-protocol.ts";
 import { createEmptyProject } from "../../ui/project.ts";
 import { applyOp, queueOps } from "../../ui/sync.ts";
+import { heldItems } from "../../ui/share-hold.ts";
 import { connectRoom } from "../../ui/sync-client.ts";
 
 /** Same answers as the room server, including `{ t: "error" }` when it refuses a push. */
@@ -221,3 +222,58 @@ test("a too-long project name or thread note waits instead of stopping sharing",
     assert.equal(a.value.name, long);
     assert.equal(a.value.links[0].label, long);
   }));
+
+test("shortening sends one change per field, not one per held edit", () =>
+  withRoom(({ peer, drain, log, refused }) => {
+    const a = peer("a"),
+      b = peer("b");
+    a.connect();
+    b.connect();
+    drain();
+    a.edit({ k: "card", id: "x", v: card("x") });
+    a.edit({ k: "cf", id: "x", f: "title", v: "先に送った" });
+    drain();
+    a.edit({ k: "cf", id: "x", f: "body", v: long });
+    a.edit({ k: "cf", id: "x", f: "tags", v: ["t"] });
+    a.edit({ k: "cf", id: "x", f: "body", v: `${long}2` });
+    a.edit({ k: "cf", id: "x", f: "body", v: `${long}3` });
+    a.edit({ k: "cf", id: "x", f: "body", v: "短い" });
+    drain();
+    assert.deepEqual(refused, []);
+    const bodies = log.filter((o) => o.op.k === "cf" && o.op.f === "body");
+    assert.deepEqual(
+      bodies.map((o) => o.op.v),
+      ["短い"],
+    );
+    // What was sent before, and the other field, keep their place.
+    assert.deepEqual(
+      log.filter((o) => o.op.id === "x").map((o) => o.op.f ?? o.op.k),
+      ["card", "title", "tags", "body"],
+    );
+    assert.deepEqual(b.value.cards[0], {
+      ...card("x"),
+      title: "先に送った",
+      body: "短い",
+      tags: ["t"],
+    });
+    assert.deepEqual(a.value.share.pending, []);
+  }));
+
+test("a note shortened while offline no longer shows as held", () => {
+  const p = {
+    ...createEmptyProject("shared", 1),
+    share: { room: "a".repeat(22), seq: 0, pending: [] },
+  };
+  p.cards = [card("x", { body: "短い" })];
+  p.share.pending = [
+    { oid: "a:1", op: { k: "cf", id: "x", f: "body", v: long } },
+    { oid: "a:2", op: { k: "cf", id: "x", f: "body", v: "短い" } },
+  ];
+  assert.deepEqual(heldItems(p), []);
+  p.cards = [card("x", { body: long })];
+  p.share.pending = p.share.pending.slice(0, 1);
+  assert.deepEqual(
+    heldItems(p).map((i) => [i.cardId, i.field, i.length]),
+    [["x", "body", 20001]],
+  );
+});

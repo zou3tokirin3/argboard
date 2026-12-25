@@ -266,3 +266,94 @@ test("someone already stuck on a long card gets everything else through", async 
     server.stop();
   }
 });
+
+/** A project with a long card (and, if asked, a long name), shared from here. */
+async function openSharedLong(page: Page, origin: string, longName = false) {
+  await page.goto(`${origin}/?test=1`);
+  await ready(page);
+  const project = {
+    version: 1,
+    id: "x",
+    name: longName ? LONG : "長文のあるプロジェクト",
+    createdAt: 1_700_000_000_000,
+    cards: [
+      {
+        id: "long",
+        title: "文字起こしを貼ったカード",
+        body: LONG,
+        foundAt: 1_700_000_000_000,
+      },
+      { id: "ok", title: "ふつうのカード", foundAt: 1_700_000_000_001 },
+    ],
+    links: [],
+    boards: [{ id: "b", name: "メイン", cardIds: [], positions: {} }],
+  };
+  await page.evaluate(
+    (text) =>
+      (
+        window as unknown as {
+          __argboardTest: { importProjectFromText: (t: string) => unknown };
+        }
+      ).__argboardTest.importProjectFromText(text),
+    JSON.stringify(project),
+  );
+  await shareFrom(page);
+  await expect(page.getByTestId("share-notice")).toBeVisible();
+}
+
+test("“open the card” opens it even when it is already selected but hidden", async ({
+  browser,
+}) => {
+  const server = await startServer();
+  const pc = await browser.newContext({
+    viewport: { width: 1400, height: 900 },
+  });
+  await cacheExternal(pc);
+  const phone = await browser.newContext({
+    viewport: { width: 412, height: 839 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await cacheExternal(phone);
+  try {
+    // PC: the card stays selected while the right panel is closed.
+    const page = await pc.newPage();
+    await openSharedLong(page, server.origin);
+    await page.getByTestId("share-notice-open").click();
+    await expect(page.getByTestId("inspector-body")).toBeVisible();
+    await page.locator(".right-panel-b__toggle").click();
+    await expect(page.getByTestId("inspector-body")).toBeHidden();
+    await page.getByTestId("share-notice-open").click();
+    await expect(page.getByTestId("inspector-body")).toBeVisible();
+    await expect(page.getByTestId("inspector-body")).toHaveValue(LONG);
+
+    // Phone: back to the log with the card still selected.
+    const mobile = await phone.newPage();
+    await openSharedLong(mobile, server.origin);
+    await mobile.getByTestId("share-notice-open").tap();
+    await expect(mobile.getByTestId("phone-inspector")).toBeVisible();
+    await mobile.getByTestId("side-open").tap();
+    await expect(mobile.getByTestId("phone-inspector")).toHaveCount(0);
+    await mobile.getByTestId("share-notice-open").tap();
+    await expect(mobile.getByTestId("phone-inspector")).toBeVisible();
+  } finally {
+    await pc.close();
+    await phone.close();
+    server.stop();
+  }
+});
+
+test("the notice offers to open a card even when something else is held first", async ({
+  page,
+}) => {
+  const server = await startServer();
+  await page.setViewportSize({ width: 1400, height: 900 });
+  // The long project name is the first held change; the long card comes after.
+  await openSharedLong(page, server.origin, true);
+  await expect(page.getByTestId("share-notice-held")).toContainText(
+    "「文字起こしを貼ったカード」のメモが長すぎます",
+  );
+  await expect(page.getByTestId("share-notice-held")).toContainText("ほか1件");
+  await page.getByTestId("share-notice-open").click();
+  await expect(page.getByTestId("inspector-body")).toHaveValue(LONG);
+});

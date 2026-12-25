@@ -80,25 +80,45 @@ function fromNow(project: Project, op: Op): Op | null {
   return null;
 }
 
+/** Changes with the same key set the same thing; only the last one counts. */
+function fieldKey(op: Op): string | null {
+  if (op.k === "cf") return `cf:${op.id}:${op.f}`;
+  if (op.k === "card" || op.k === "pos") return `${op.k}:${op.id}`;
+  return holdKey(op);
+}
+
 /**
  * Once a held change has been shortened, send it as it is now: each refused
  * change is rewritten from the current state. The changes after it lead to
  * the same result, so they can follow as they are.
- * Returns the same array when nothing could be freed.
+ * Held changes were never sent, so of several that set the same field only
+ * the last is kept; changes already sent and the order of the rest stay.
+ * Returns the same array when nothing changed.
  */
 export function refreshHeld(project: Project): SyncOp[] {
   const pending = project.share?.pending ?? [];
-  let next: SyncOp[] | null = null;
-  pending.forEach((o, i) => {
-    if (shareable(o)) return;
+  const held = new Set(splitPending(pending).held.map((o) => o.oid));
+  if (!held.size) return pending as SyncOp[];
+  const rewritten = pending.map((o) => {
+    if (shareable(o)) return o;
     const op = fromNow(project, o.op);
-    if (!op) return;
-    const fresh = { oid: o.oid, op };
-    if (!shareable(fresh)) return;
-    next ??= [...pending];
-    next[i] = fresh;
+    const fresh = op && { oid: o.oid, op };
+    return fresh && shareable(fresh) ? fresh : o;
   });
-  return next ?? (pending as SyncOp[]);
+  const later = new Set<string>();
+  const next = rewritten
+    .toReversed()
+    .filter((o) => {
+      const key = held.has(o.oid) ? fieldKey(o.op) : null;
+      if (!key) return true;
+      if (later.has(key)) return false;
+      later.add(key);
+      return true;
+    })
+    .toReversed();
+  const same =
+    next.length === pending.length && next.every((o, i) => o === pending[i]);
+  return same ? (pending as SyncOp[]) : next;
 }
 
 export type HeldItem = {
@@ -123,7 +143,10 @@ export function heldItems(project: Project | null | undefined): HeldItem[] {
   const items = new Map<string, HeldItem>();
   for (const o of splitPending(pending).held) {
     const key = holdKey(o.op);
-    if (!key || items.has(key)) continue;
+    if (!key || items.has(key) || shareable(o)) continue;
+    // Already shortened (for example while offline): it goes on the next send.
+    const now = fromNow(project, o.op);
+    if (now && shareable({ oid: o.oid, op: now })) continue;
     const op = o.op;
     if (op.k === "name") {
       items.set(key, {

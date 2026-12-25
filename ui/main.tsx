@@ -79,6 +79,7 @@ import {
   setSelectedCards,
   shareLink,
   shareProject,
+  shareStuck,
   spawnThoughtFromLink,
   startDigging,
   stopDigging,
@@ -212,9 +213,12 @@ declare global {
 
 function ShareBadge() {
   const shared = Boolean(project.value?.share);
-  const tip = shared
-    ? t("main.share.tip.shared", { status: syncStatus.value })
-    : t("main.share.tip.local");
+  // While stopped, say only that; "sharing… (stopped)" would contradict itself.
+  const tip = !shared
+    ? t("main.share.tip.local")
+    : shareStuck.value
+      ? t("shareNotice.stopped")
+      : t("main.share.tip.shared", { status: syncStatus.value });
   return (
     <span
       class={`share-badge ${shared ? "is-shared" : "is-local"}`}
@@ -964,7 +968,11 @@ function AppShell() {
       </a>
       <InstallTip />
       <TopBar />
-      <ShareNotice />
+      <ShareNotice
+        onOpenCard={() => {
+          captureRightOpen.value = true;
+        }}
+      />
       <main id="main-content" tabIndex={-1}>
         <Workspace />
       </main>

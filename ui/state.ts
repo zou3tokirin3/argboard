@@ -1127,6 +1127,11 @@ export function selectCardFromStream(cardId: string): void {
     revealCardId.value = null;
     return;
   }
+  openCard(cardId);
+}
+
+/** Select a card and show it, also when it is already selected. */
+export function openCard(cardId: string): void {
   if (exploreComposeCardId.value && exploreComposeCardId.value !== cardId) {
     closeExploreCompose();
   }

@@ -21,6 +21,8 @@ export function connectRoom(
   const setStuck = (next: boolean) => {
     if (stuck === next) return;
     stuck = next;
+    // Back to the short wait once the room takes our changes again.
+    if (!next) delay = 500;
     onStuck?.(next);
   };
   let socket: WebSocket | undefined,

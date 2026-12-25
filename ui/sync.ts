@@ -52,6 +52,15 @@ export const SHARED_CARD_FIELDS = [
   "tags",
 ] as const;
 export type SharedCardField = (typeof SHARED_CARD_FIELDS)[number];
+/**
+ * A new `Card` field must be listed above (or be kept local like `image`);
+ * otherwise this line stops the build, so it cannot be dropped by mistake.
+ */
+export const SHARED_CARD_FIELDS_COMPLETE: [
+  Exclude<keyof Card, SharedCardField | "image">,
+] extends [never]
+  ? true
+  : never = true;
 export const pickSharedCard = (card: Card) =>
   Object.fromEntries(
     Object.entries(card).filter(([f]) =>

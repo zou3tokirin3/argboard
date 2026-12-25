@@ -1,12 +1,6 @@
 import { t } from "../src/i18n/index.ts";
 import type { HeldItem } from "./share-hold.ts";
-import {
-  retrySync,
-  selectCardFromStream,
-  selectedCardId,
-  shareHeld,
-  shareStuck,
-} from "./state.ts";
+import { openCard, retrySync, shareHeld, shareStuck } from "./state.ts";
 import { SHARE_TEXT_MAX } from "./sync.ts";
 
 const LABEL_MAX = 30;
@@ -34,11 +28,15 @@ function heldLine(item: HeldItem): string {
  * Shown only while something cannot be shared, so the person knows without
  * hovering the cloud icon. Hidden the rest of the time.
  */
-export function ShareNotice() {
+export function ShareNotice(props: {
+  /** Make the details panel visible (the page decides how). */
+  onOpenCard?: () => void;
+}) {
   const stuck = shareStuck.value;
   const held = shareHeld.value;
   if (!stuck && held.length === 0) return null;
-  const first = held[0];
+  // A card can be opened and fixed from here, so show that one first.
+  const first = held.find((item) => item.cardId) ?? held[0];
   return (
     <div class="share-notice" role="alert" data-testid="share-notice">
       <div class="share-notice__text">
@@ -61,9 +59,8 @@ export function ShareNotice() {
           type="button"
           data-testid="share-notice-open"
           onClick={() => {
-            // Selecting again would close it, so only open when not open yet.
-            if (selectedCardId.value !== first.cardId)
-              selectCardFromStream(first.cardId!);
+            openCard(first.cardId!);
+            props.onOpenCard?.();
           }}
         >
           {t("shareNotice.open")}
