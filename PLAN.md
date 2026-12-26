@@ -79,11 +79,10 @@ Webアプリの知識がない人でも「URLを知っていれば使える」�
 
 ## 2. 配布形態(確定): 静的ホスティング+ブラウザ内保存
 
-- **本線: GitHub Pages**。`deno task build` が吐く `dist/`
-  を公開するだけ。無料・サーバー管理ゼロ・既存のGitHub運用に乗る
-- 成果物は純粋な静的ファイル(HTML/JS/CSS)なので、**Cloudflare Pages / Deno
-  Deploy 等へは `dist/` を置き直すだけで乗り換え可能**(§13 乗り換えマップ)
-- **注記（2026-10-16）**: 公開の一経路として Cloudflare Workers 静的アセット（`wrangler.jsonc`・`deno task cf:dev`）を使っている。Deno Deploy 停止見込み（§14 改訂30）を踏まえ、Deploy 前提の将来案は見直す
+- **入口: Cloudflare Workers（`workers.dev`）**。`pnpm run build` が吐く `dist/`
+  を公開するだけ。GitHub Pages（`github.io`）は残して、新しい入口への案内を出す（改訂35）
+- 成果物は純粋な静的ファイル(HTML/JS/CSS)なので、**Cloudflare Pages / その他の静的ホストへは `dist/` を置き直すだけで乗り換え可能**(§13 乗り換えマップ)
+- **注記（2026-10-16）**: 公開の一経路として Cloudflare Workers 静的アセット（`wrangler.jsonc`・`deno task cf:dev`）を使っている。Deno Deploy 停止見込み（§14 改訂30）を踏まえ、Deploy 前提の将来案は見直す。**2026-12-26 改訂35で、Cloudflare Workers を入口にした**
 - ランタイムのサーバーは存在しない。データは各利用者のブラウザ内(IndexedDB)にのみ保存される
 - M4で **PWA化**(manifest + Service
   Worker)し、オフライン動作と「ホーム画面/Dockに追加」を可能にする。
@@ -122,7 +121,7 @@ Webアプリの知識がない人でも「URLを知っていれば使える」�
 
 ```
 ┌─ 利用者のブラウザ(誰のでも・どの端末でも) ─────────────┐
-│  Preact UI (dist/ を GitHub Pages から配信)             │
+│  Preact UI (dist/ を Cloudflare Workers から配信。GitHub Pages は案内のみ) │
 │  ・signals でオンメモリ状態                              │
 │  ・状態を先に更新し、保存を直列化 → db.ts.saveProject()  │
 │  ・db.ts → IndexedDB(そのブラウザ内。外に出ない)        │
@@ -134,7 +133,7 @@ Webアプリの知識がない人でも「URLを知っていれば使える」�
 
 - ランタイムにバックエンドはない。`serve.ts`
   は開発・テスト時のローカル配信専用。タブタイトル（と画面左上のブランド）に git ブランチを出し、
-  今どの作業ツリーを見ているか分かるようにする（GitHub Pages の `index.html` は触らない）
+  今どの作業ツリーを見ているか分かるようにする（公開の `index.html` は触らない）
 - シングルユーザー前提。競合制御はしない
 
 ### ファイル構成(このまま作る)
@@ -156,7 +155,7 @@ argboard/
 │   ├── board.tsx      # SVGキャンバス(自作)
 │   ├── inspector.tsx  # 選択カード/糸の編集パネル
 │   ├── styles.css     # デザイントークン+全スタイル
-│   ├── manifest.json  # PWA manifest（GitHub Pages サブパスは相対指定）
+│   ├── manifest.json  # PWA manifest（サブパス配信でも相対指定）
 │   ├── sw.js          # アプリシェル Service Worker
 │   └── icons/         # PWA アイコン（192 / 512）
 ├── tests/
@@ -589,7 +588,7 @@ JSONスキーマ(versionフィールド付き)」**。
 
 | 層           | 現在             | 乗り換え先(将来)                                       | 乗り換えコスト                                            |
 | ------------ | ---------------- | ------------------------------------------------------ | --------------------------------------------------------- |
-| ホスティング | GitHub Pages（公開検証に Cloudflare Workers 静的アセット＝`wrangler.jsonc` も使用） | Cloudflare Pages / 任意の静的ホスト（Deno Deploy は停止見込みのため将来案から外す方向・§14 改訂30） | `dist/` を置き直すだけ                                    |
+| ホスティング | Cloudflare Workers 静的アセット（入口は `workers.dev`。GitHub Pages は残して案内を出す） | Cloudflare Pages / 任意の静的ホスト（Deno Deploy は停止見込みのため将来案から外す方向・§14 改訂30） | `dist/` を置き直すだけ                                    |
 | サーバー機能 | なし(純静的)     | エッジ/API ホスト（Cloudflare Workers 等。Deno Deploy 前提は見直し） | OGP取得・共有リンク等が解禁。UIは無変更                   |
 | ストレージ   | IndexedDB(db.ts) | 同期エンジン(CRDT系) / OPFS+SQLite-wasm / サーバー保存 | `db.ts` 1ファイルの差し替え(§6契約)                       |
 | UIライブラリ | Preact           | React(`preact/compat` 経由)                            | 最悪時の保険                                              |
@@ -783,6 +782,11 @@ JSONスキーマ(versionフィールド付き)」**。
   - §10・§11・§12 の「テストCIは作らない」「スモークは5本まで」をやめる。画面のテストの本数は計器にする。
     flaky即削除・網羅化禁止・固定スリープ禁止は残す。
   - 理由: 画面のテストは100本を超える（Playwright で113本）のに、公開の前にそれが流れる仕組みがなかった。
+
+- **2026-12-26 改訂35** — 入口を Cloudflare Workers（`workers.dev`）にする（owner 決定）:
+  - 入口は `https://argboard.zou3tokirin3.workers.dev`。GitHub Pages（`github.io`）は消さずに残し、新しい入口への案内を出す。
+  - 理由: 記録は URL ごとにブラウザの中にたまる。入口が2つあると同じ人の記録が別々になり、共有が使えるのは `workers.dev` だけ。
+  - `github.io` で開いた時だけ画面の上に案内を出し、任意のタブを閉じるまで隠せる。データの形・保存・書き出し・公開の仕組みは変えない。
 
 ## 15. 参照
 

@@ -47,6 +47,7 @@ import {
   type FocusOrigin,
   type FrameMove,
   focusReachableIds,
+  hasUserRecords,
   parseProjectJson,
   replaySteps,
   viewThrough,
@@ -961,6 +962,19 @@ async function refreshSummaries(): Promise<void> {
 /** Refresh project list for the menu (not on every card edit). */
 export async function refreshProjectSummaries(): Promise<void> {
   await refreshSummaries();
+}
+
+export async function hasRecordsInAnyProject(): Promise<boolean> {
+  const current = project.value;
+  if (current && hasUserRecords(current)) return true;
+  for (const summary of await store.listProjects()) {
+    if (summary.id === current?.id || summary.cardCount === 0) continue;
+    const loaded =
+      persistQueue.getLatest(summary.id) ??
+      (await store.loadProject(summary.id));
+    if (loaded && hasUserRecords(loaded)) return true;
+  }
+  return false;
 }
 
 /** Serialize card field patches so each read sees the latest in-memory project. */

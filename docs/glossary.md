@@ -83,6 +83,8 @@
 |---|---|---|---|
 | プロジェクト | 調査ひとまとまり。カード・糸・ボードが入ります。保存される既定名「新しいケース」はこのままです。 | `Project` | ケース、ファイル（既定名「新しいケース」は残します） |
 | 共有 | 同じプロジェクトを複数人で編集できる状態。 | `Project.share`、`BoardRoom` | 公開、共同編集 |
+| 入口 | アプリを開くURL。いまは `https://argboard.zou3tokirin3.workers.dev`。GitHub Pages（`github.io`）は残して、新しい入口への案内を出します。 | `ui/sharing-host.ts`（`shouldShowEntranceNotice`）、`ui/entrance-notice.tsx` | 入り口 |
+| 記録を書き出す | `github.io` の案内から、いま開いているプロジェクトを JSON（zip）で書き出す操作。中身は「JSONを書き出す」と同じです。 | `main.entrance.export`、`exportProject` | 記録を保存 |
 | ローカル | このブラウザだけに保存している状態。 | `Project.share` なし | オフライン（通信が切れた状態を指します） |
 | 招待リンク | 参加するためのURL。知っている人は誰でも編集できます。 | `#join=<room>` | 共有キー |
 | 共有が止まっています | 共有の相手に変更が届かない状態。画面の上に出します。変更はこのブラウザに残ります。 | `shareStuck`（`ui/share-notice.tsx`） | 同期エラー、Error |

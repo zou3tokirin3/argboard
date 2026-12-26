@@ -3,6 +3,7 @@ import {
   createDemoProject,
   createEmptyProject,
   focusReachableIds,
+  hasUserRecords,
   reachableCardIds,
   reachableFromCardIds,
 } from "../../ui/project.ts";
@@ -40,6 +41,24 @@ test("createDemoProject keeps sample cards sorted by discovery", () => {
   );
   if (newestFirst[0].foundAt < newestFirst[1].foundAt) {
     throw new Error("Demo foundAt values must allow newest-first ordering");
+  }
+});
+
+test("only user cards count as records beyond the sample and empty projects", () => {
+  if (hasUserRecords(createDemoProject(1_700_000_000_000))) {
+    throw new Error("Demo project must be sample-only");
+  }
+  if (hasUserRecords(createEmptyProject("テストケース", 1_700_000_000_000))) {
+    throw new Error("Empty project must have no records");
+  }
+  const withUserCard = createDemoProject(1_700_000_000_000);
+  withUserCard.cards.push({
+    id: "own-card",
+    title: "自分の記録",
+    foundAt: 1_700_000_000_001,
+  });
+  if (!hasUserRecords(withUserCard)) {
+    throw new Error("A user-added card must count as a record");
   }
 });
 

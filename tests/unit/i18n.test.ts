@@ -116,6 +116,7 @@ test("extracted surface contains no Japanese UI literals", () => {
     "ui/outcome-stamp.tsx",
     "ui/outcome-stamp.ts",
     "ui/icons.tsx",
+    "ui/entrance-notice.tsx",
     "ui/sync-client.ts",
     "ui/export-markdown.ts",
   ]) {
