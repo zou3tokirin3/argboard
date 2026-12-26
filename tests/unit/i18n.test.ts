@@ -285,7 +285,6 @@ test("glossary screen wording is applied to both catalogs", () => {
   assert.equal(t("inspector.label"), "詳細");
   assert.equal(t("inspector.eyebrow"), "詳細");
   assert.equal(t("board.node.move.label"), "ここをドラッグして移動");
-  assert.equal(t("inspector.ogp.title"), "ページからタイトルを取得");
   assert.equal(t("stream.status.image"), "スクショ");
   assert.equal(t("imageOverlay.dialog.label", { title: "A" }), "A のスクショ");
   assert.equal(translateEn("stream.outcome.label"), "Verdict");
@@ -314,7 +313,6 @@ test("glossary screen wording is applied to both catalogs", () => {
   assert.equal(translateEn("stream.eyebrow"), "Follow history");
   assert.equal(translateEn("stream.focus.hops", { hops: 2 }), "Hops: 2");
   assert.equal(translateEn("board.node.move.label"), "Drag here to move");
-  assert.equal(translateEn("inspector.ogp.title"), "Get the title from the page");
   assert.equal(translateEn("board.focus.enter"), "Around only");
   assert.equal(translateEn("stream.focus.tags.label"), "Around only by tag");
   assert.equal(translateEn("stream.focus.clear.label"), "Clear around-only");
@@ -347,7 +345,6 @@ test("glossary screen wording is applied to both catalogs", () => {
     /簡易編集/u,
     /カード編集/u,
     /糊付け/u,
-    /OGPから/u,
     /の画像/u,
     /出典に/u,
     /出典を開く/u,

@@ -187,8 +187,6 @@ export const en = {
   "inspector.size.medium": "Standard",
   "inspector.size.large.tip": "Size on board · Large",
   "inspector.size.large": "Large",
-  "inspector.ogp.title": "Get the title from the page",
-  "inspector.ogp.label": "Get title",
   "inspector.ogp.preview.alt": "Page preview",
   "inspector.storyWhen.placeholder": "Story time e.g. 8:30〜13:00",
   "inspector.links.label": "Connections",

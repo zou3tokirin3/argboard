@@ -105,7 +105,7 @@ export type Card = {
   url?: string;
   /** Local media id in IndexedDB (not an external URL). */
   image?: string;
-  /** OGP thumbnail URL fetched from the source URL (T049). External URL, not stored locally. */
+  /** Image URL kept from older cards (T049). No longer fetched; external URL, not stored locally. */
   ogpImage?: string;
   tags?: string[];
   /** Board display size (T022). Omit or `"m"` = default; `"l"` = large. */

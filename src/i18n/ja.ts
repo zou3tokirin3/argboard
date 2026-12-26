@@ -183,8 +183,6 @@ export const ja = {
   "inspector.size.medium": "標準",
   "inspector.size.large.tip": "ボード上のサイズ · 大きめ",
   "inspector.size.large": "大きめ",
-  "inspector.ogp.title": "ページからタイトルを取得",
-  "inspector.ogp.label": "タイトル取得",
   "inspector.ogp.preview.alt": "ページのプレビュー",
   "inspector.storyWhen.placeholder": "作中時間 例 8:30〜13:00",
   "inspector.links.label": "つながり",

@@ -453,9 +453,6 @@ function InspectorEditor() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [url, setUrl] = useState("");
-  const [ogpFetching, setOgpFetching] = useState(false);
-  const [ogpImage, setOgpImage] = useState<string | null>(null);
-  const pendingOgpImageRef = useRef<string | null | undefined>(undefined);
   const [storyText, setStoryText] = useState("");
   const [imageOpen, setImageOpen] = useState(false);
   const labelProps = useLinkLabelDraft(link, replaying);
@@ -523,10 +520,6 @@ function InspectorEditor() {
       fieldsRef.current[cardKey] = next;
       setters[cardKey](next);
     }
-    if (!field && pendingOgpImageRef.current !== undefined) {
-      patch.ogpImage = pendingOgpImageRef.current;
-      pendingOgpImageRef.current = undefined;
-    }
     if (Object.keys(patch).length) await updateCard(id, patch);
   }, []);
 
@@ -593,7 +586,6 @@ function InspectorEditor() {
     prevCardIdRef.current = id;
     if (replaying || idChanged) {
       dirtyFieldsRef.current.clear();
-      pendingOgpImageRef.current = undefined;
       fieldsRef.current = {
         title: card?.title ?? "",
         body: card?.body ?? "",
@@ -603,7 +595,6 @@ function InspectorEditor() {
       setTitle(card?.title ?? "");
       setBody(card?.body ?? "");
       setUrl(card?.url ?? "");
-      setOgpImage(card?.ogpImage ?? null);
       setStoryText(fieldsRef.current.storyText);
     } else {
       // Card data changed externally (e.g. from the log) — sync only non-dirty fields.
@@ -905,49 +896,12 @@ function InspectorEditor() {
             disabled={replaying}
             {...fieldHandlers("url")}
           />
-          {url?.startsWith("http") ? (
-            <button
-              type="button"
-              class="inspector__ogp-btn"
-              data-testid="inspector-ogp-fetch"
-              disabled={ogpFetching || replaying}
-              title={t("inspector.ogp.title")}
-              onClick={async () => {
-                setOgpFetching(true);
-                try {
-                  const res = await fetch(
-                    `/api/ogp?url=${encodeURIComponent(url)}`,
-                  );
-                  const json = (await res.json()) as {
-                    title: string | null;
-                    image: string | null;
-                  };
-                  if (singleCardEditId) {
-                    if (json.title) {
-                      dirtyFieldsRef.current.add("title");
-                      fieldsRef.current.title = json.title;
-                      setTitle(json.title);
-                    }
-                    pendingOgpImageRef.current = json.image ?? null;
-                    void saveCardFields(singleCardEditId);
-                  }
-                  setOgpImage(json.image ?? null);
-                } catch {
-                  // 失敗時は何もしない
-                } finally {
-                  setOgpFetching(false);
-                }
-              }}
-            >
-              {ogpFetching ? "…" : t("inspector.ogp.label")}
-            </button>
-          ) : null}
         </div>
       </label>
-      {ogpImage ? (
+      {card.ogpImage ? (
         <div class="inspector__ogp-preview">
           <img
-            src={ogpImage}
+            src={card.ogpImage}
             alt={t("inspector.ogp.preview.alt")}
             loading="lazy"
           />
