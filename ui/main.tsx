@@ -7,6 +7,7 @@ import { Capture } from "./capture.tsx";
 import { readCaptureDraft } from "./capture-draft.ts";
 import { imageBlobFromClipboard } from "./clipboard-image.ts";
 import { getPersistenceRequestCount } from "./db.ts";
+import { EntranceNotice } from "./entrance-notice.tsx";
 import {
   ChevronDownIcon,
   ChevronsLeftIcon,
@@ -25,7 +26,10 @@ import { LaneWorkspace } from "./lane-view.tsx";
 import { isNarrowScreen, useNarrowScreen } from "./narrow-screen.ts";
 import { appTitle } from "./release.ts";
 import { ShareNotice } from "./share-notice.tsx";
-import { shouldShowShareButton } from "./sharing-host.ts";
+import {
+  shouldShowEntranceNotice,
+  shouldShowShareButton,
+} from "./sharing-host.ts";
 import {
   activeProjectId,
   addCard,
@@ -1003,12 +1007,16 @@ function UiVariantBadge() {
 }
 
 function AppShell() {
+  const onGithubPages = shouldShowEntranceNotice(
+    location.hostname,
+    location.protocol,
+  );
   return (
     <div class="app-shell">
       <a class="skip-link" href="#main-content" data-testid="skip-link">
         {t("main.skip")}
       </a>
-      <InstallTip />
+      {onGithubPages ? <EntranceNotice /> : <InstallTip />}
       <TopBar />
       <ShareNotice
         onOpenCard={() => {

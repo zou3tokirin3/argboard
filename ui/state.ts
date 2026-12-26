@@ -1920,6 +1920,7 @@ export async function resolveMediaUrl(
 }
 
 export async function exportProject(): Promise<void> {
+  await flushSave();
   const current = project.value;
   if (!current) return;
   const files = new Map<string, Uint8Array>();

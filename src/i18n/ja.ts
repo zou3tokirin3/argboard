@@ -225,6 +225,12 @@ export const ja = {
   "digging.stop": "掘り中を外す",
   "main.install.hint":
     "ホーム画面やDockに追加すると、このブラウザでの保存がより安定します。",
+  "main.entrance.message":
+    "ARGBoardの入口が新しくなりました。共有は、新しい入口で使えます。ここに記録がある人は、書き出して、新しい入口で読み込んでください（自動では移りません）。",
+  "main.entrance.multipleProjects":
+    "書き出せるのは、いま開いているプロジェクトだけです。プロジェクトごとに書き出してください。",
+  "main.entrance.open": "新しい入口を開く",
+  "main.entrance.export": "記録を書き出す",
   "main.save.saving": "保存中…",
   "main.save.error": "保存できませんでした",
   "main.loading": "読み込み中…",
