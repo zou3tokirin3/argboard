@@ -1099,15 +1099,3 @@ export function createDemoProject(now = Date.now()): Project {
     ui: { panelPhase: "rail" },
   };
 }
-
-const SAMPLE_CARD_IDS = new Set([
-  "radio-signal",
-  "station-locker",
-  "missing-poster",
-  "seventeen-theory",
-  "late-train",
-]);
-
-export function hasUserRecords(project: Project): boolean {
-  return project.cards.some((card) => !SAMPLE_CARD_IDS.has(card.id));
-}

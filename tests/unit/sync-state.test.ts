@@ -52,13 +52,38 @@ test("exported ZIP project.json omits room and pending but retains local image r
   Object.assign(globalThis, { document: { createElement: () => ({ click() {} }) } });
   URL.createObjectURL = value => { blob = value; return "blob:test"; };
   URL.revokeObjectURL = () => {};
-  state.installStoreForTests({ ...store, getMedia: async () => null });
+  state.installStoreForTests({ ...store, getMedia: async () => null, saveProject: async () => undefined });
   try {
     await state.exportProject();
     const json = JSON.parse(projectJsonFromZip(parseZip(new Uint8Array(await blob.arrayBuffer()))));
     assert.equal(json.share, undefined);
     assert.equal(json.cards[0].image, "local-media");
   } finally {
+    state.installStoreForTests(store);
+    URL.createObjectURL = originals.create; URL.revokeObjectURL = originals.revoke;
+    if (originals.document === undefined) delete globalThis.document; else globalThis.document = originals.document;
+  }
+});
+
+test("exported ZIP includes pending editor drafts through flushSave", async () => {
+  const p = createEmptyProject("export draft");
+  p.cards = [{ id: "x", title: "before", foundAt: 1 }];
+  state.project.value = p;
+  let blob;
+  const originals = { document: globalThis.document, create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+  Object.assign(globalThis, { document: { createElement: () => ({ click() {} }) } });
+  URL.createObjectURL = value => { blob = value; return "blob:test"; };
+  URL.revokeObjectURL = () => {};
+  state.installStoreForTests({ ...store, getMedia: async () => null, saveProject: async () => undefined });
+  const unregister = state.registerPendingEditFlusher(async () => {
+    await state.updateCard("x", { title: "draft title" });
+  });
+  try {
+    await state.exportProject();
+    const json = JSON.parse(projectJsonFromZip(parseZip(new Uint8Array(await blob.arrayBuffer()))));
+    assert.equal(json.cards[0].title, "draft title");
+  } finally {
+    unregister();
     state.installStoreForTests(store);
     URL.createObjectURL = originals.create; URL.revokeObjectURL = originals.revoke;
     if (originals.document === undefined) delete globalThis.document; else globalThis.document = originals.document;

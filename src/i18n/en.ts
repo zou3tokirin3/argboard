@@ -229,10 +229,8 @@ export const en = {
   "digging.stop": "Stop exploring",
   "main.install.hint":
     "Add to your home screen or Dock for more reliable storage in this browser.",
-  "main.entrance.withRecords":
-    "ARGBoard has a new address. Sharing works at the new address. Records here are not moved automatically, so export them and import them at the new address.",
-  "main.entrance.empty":
-    "ARGBoard has a new address. Sharing works at the new address.",
+  "main.entrance.message":
+    "ARGBoard has a new address. Sharing works at the new address. If you have records here, export them and import them at the new address (they are not moved automatically).",
   "main.entrance.multipleProjects":
     "Only the project open now is exported. Export each project separately.",
   "main.entrance.open": "Open the new address",

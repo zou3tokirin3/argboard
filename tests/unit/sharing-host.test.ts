@@ -5,7 +5,12 @@ import {
   shouldShowShareButton,
 } from "../../ui/sharing-host.ts";
 
-for (const hostname of ["argboard.github.io", "GITHUB.IO", "team.github.io."]) {
+for (const hostname of [
+  "argboard.github.io",
+  "zou3tokirin3.github.io",
+  "GITHUB.IO",
+  "team.github.io.",
+]) {
   test(`share button is hidden on Pages: ${hostname}`, () => {
     assert.equal(shouldShowShareButton(hostname), false);
   });
