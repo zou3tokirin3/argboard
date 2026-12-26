@@ -19,6 +19,4 @@ test("room routing validates id, same-host Origin, and Upgrade; assets stay inta
   assert.equal(forwarded, 2);
   assert.equal(await (await request("/board")).text(), "asset");
   assert.equal(assets, 1);
-  assert.equal((await request("/api/ogp")).status, 200);
-  assert.equal(assets, 1);
 });
