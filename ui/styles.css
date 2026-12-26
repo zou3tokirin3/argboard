@@ -4795,6 +4795,10 @@
     textarea {
       font-size: max(16px, 1em);
     }
+    .entrance-notice button,
+    .entrance-notice a {
+      height: var(--tap);
+    }
     html,
     body {
       overflow-x: hidden;

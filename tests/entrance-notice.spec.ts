@@ -3,9 +3,9 @@ import { appServer, test } from "./app-server";
 
 const PAGES_ORIGIN = "https://argboard.github.io";
 const WITH_RECORDS =
-  "ARGボードの入口が新しくなりました。共有は、新しい入口で使えます。ここの記録は自動では移らないので、書き出して、新しい入口で読み込んでください。";
+  "ARGBoardの入口が新しくなりました。共有は、新しい入口で使えます。ここの記録は自動では移らないので、書き出して、新しい入口で読み込んでください。";
 const EMPTY =
-  "ARGボードの入口が新しくなりました。共有は、新しい入口で使えます。";
+  "ARGBoardの入口が新しくなりました。共有は、新しい入口で使えます。";
 const MULTIPLE_PROJECTS =
   "書き出せるのは、いま開いているプロジェクトだけです。プロジェクトごとに書き出してください。";
 
@@ -117,6 +117,12 @@ test("entrance notice without records only opens the new entrance", async ({
     await expect(page.getByTestId("install-tip")).toHaveCount(0);
     const box = await page.getByTestId("entrance-notice").boundingBox();
     expect(box?.height ?? 0).toBeLessThan(844 * 0.4);
+    const openBox = await page.getByTestId("entrance-notice-open").boundingBox();
+    const closeBox = await page
+      .getByTestId("entrance-notice-close")
+      .boundingBox();
+    expect(openBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(closeBox?.height ?? 0).toBeGreaterThanOrEqual(44);
   } finally {
     server.kill();
   }
