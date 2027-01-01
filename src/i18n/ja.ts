@@ -377,6 +377,23 @@ export const ja = {
   "project.import.unsupported": "未対応の形式か version です",
   "project.import.broken":
     "読み込めませんでした。ファイルの中に、形がちがっていて直せないカードや糸があります",
+  "table.tab.board": "ボード",
+  "table.tab.table": "表",
+  "table.tabs.label": "ボードと表の切り替え",
+  "table.heading": "表",
+  "table.columns.label": "列を選ぶ",
+  "table.columns.hint":
+    "タイトルはいつも表示します。コピーされるのは、表示している列だけです。",
+  "table.copy": "表をコピー",
+  "table.copied": "表をコピーしました。表計算ソフトに貼り付けられます",
+  "table.copy.failed": "表をコピーできませんでした",
+  "table.scroll.hint": "横にずらすと、ほかの列が見られます。",
+  "table.col.foundAt": "記録した時刻",
+  "table.image.yes": "あり",
+  "table.list.sep": "、",
+  "table.link.withNote": "{title}（{note}）",
+  "table.link.reviewNote": "{kind}・{label}",
+  "table.empty": "まだカードがありません",
 } as const;
 
 export type Messages = { [K in keyof typeof ja]: string };
