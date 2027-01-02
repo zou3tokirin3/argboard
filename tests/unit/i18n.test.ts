@@ -119,6 +119,10 @@ test("extracted surface contains no Japanese UI literals", () => {
     "ui/entrance-notice.tsx",
     "ui/sync-client.ts",
     "ui/export-markdown.ts",
+    "ui/table-view.tsx",
+    "ui/table-rows.ts",
+    "ui/table-columns.ts",
+    "ui/table-tsv.ts",
   ]) {
     const source = readFileSync(
       new URL(`../../${path}`, import.meta.url),
@@ -130,6 +134,9 @@ test("extracted surface contains no Japanese UI literals", () => {
 });
 
 test("slice9 shared labels and errors preserve exact Japanese wording", () => {
+  assert.equal(t("table.tab.table"), "表");
+  assert.equal(t("table.columns.label"), "列を選ぶ");
+  assert.equal(t("table.copy"), "表をコピー");
   assert.equal(t("stream.stickyTrail.label"), "上にスクロールした親");
   assert.equal(t("media.zip.unreadable"), "zipとして読めません");
   assert.equal(t("media.zip.compressed"), "圧縮されたzipは未対応です");

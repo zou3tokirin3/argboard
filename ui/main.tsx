@@ -14,11 +14,13 @@ import {
   ChevronsRightIcon,
   CloudIcon,
   HouseIcon,
+  LayoutDashboardIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
   PanelRightCloseIcon,
   PanelRightOpenIcon,
   PlusIcon,
+  TableIcon,
   XIcon,
 } from "./icons.tsx";
 import { Inspector } from "./inspector.tsx";
@@ -53,6 +55,7 @@ import {
   isReplaying,
   joinFromHash,
   laneView,
+  mainView,
   panelPhase,
   pasteExploreImage,
   patchExploreImageDraft,
@@ -94,6 +97,7 @@ import {
   updateLink,
 } from "./state.ts";
 import { Stream } from "./stream.tsx";
+import { TableView } from "./table-view.tsx";
 
 const captureFloatOpen = signal(false);
 const captureRightOpen = signal(true);
@@ -532,6 +536,7 @@ function Workspace() {
       )
         return;
       if (isReplaying.value) return;
+      if (mainView.value === "table") return;
       const blob = imageBlobFromClipboard(event);
       if (!blob) return;
       const target = event.target as HTMLElement | null;
@@ -630,17 +635,67 @@ function Workspace() {
       </div>
       <div
         class={`contemplate-main${
-          laneView.value.open ? " is-chrono-open" : ""
+          laneView.value.open && mainView.value !== "table"
+            ? " is-chrono-open"
+            : ""
+        }${
+          mainView.value === "table" && !isReplaying.value
+            ? " is-table-open"
+            : ""
         }${UI_VARIANT === "b" ? (captureRightOpen.value ? " has-right-panel-b" : " has-right-panel-b--closed") : ""}`}
       >
-        {laneView.value.open ? <LaneWorkspace /> : null}
-        <BoardView />
-        {UI_VARIANT === "b" ? (
-          <RightPanelB />
-        ) : UI_VARIANT === "c" ? (
-          <RightPanelC />
+        <div
+          class="view-tabs"
+          role="tablist"
+          aria-label={t("table.tabs.label")}
+          data-testid="view-tabs"
+        >
+          <button
+            type="button"
+            role="tab"
+            class={`view-tabs__btn${
+              mainView.value !== "table" || isReplaying.value ? " is-on" : ""
+            }`}
+            data-testid="view-tab-board"
+            aria-selected={mainView.value !== "table" || isReplaying.value}
+            onClick={() => {
+              mainView.value = "board";
+            }}
+          >
+            <LayoutDashboardIcon />
+            {t("table.tab.board")}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class={`view-tabs__btn${
+              mainView.value === "table" && !isReplaying.value ? " is-on" : ""
+            }`}
+            data-testid="view-tab-table"
+            aria-selected={mainView.value === "table" && !isReplaying.value}
+            disabled={isReplaying.value}
+            onClick={() => {
+              if (!isReplaying.value) mainView.value = "table";
+            }}
+          >
+            <TableIcon />
+            {t("table.tab.table")}
+          </button>
+        </div>
+        {mainView.value === "table" && !isReplaying.value ? (
+          <TableView />
         ) : (
-          <Inspector />
+          <>
+            {laneView.value.open ? <LaneWorkspace /> : null}
+            <BoardView />
+            {UI_VARIANT === "b" ? (
+              <RightPanelB />
+            ) : UI_VARIANT === "c" ? (
+              <RightPanelC />
+            ) : (
+              <Inspector />
+            )}
+          </>
         )}
       </div>
       {UI_VARIANT === "a" ? <CaptureChrome /> : null}

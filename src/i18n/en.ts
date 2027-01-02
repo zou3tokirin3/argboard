@@ -385,4 +385,21 @@ export const en = {
   "project.import.unsupported": "Unsupported format or version",
   "project.import.broken":
     "Could not import. Some cards or threads in the file are in a shape that cannot be fixed",
+  "table.tab.board": "Board",
+  "table.tab.table": "Table",
+  "table.tabs.label": "Switch between board and table",
+  "table.heading": "Table",
+  "table.columns.label": "Choose columns",
+  "table.columns.hint":
+    "Title is always shown. Copy includes only the columns that are visible.",
+  "table.copy": "Copy table",
+  "table.copied": "Copied the table. You can paste it into a spreadsheet",
+  "table.copy.failed": "Could not copy the table",
+  "table.scroll.hint": "Scroll sideways to see the other columns.",
+  "table.col.foundAt": "Recorded time",
+  "table.image.yes": "Yes",
+  "table.list.sep": ", ",
+  "table.link.withNote": "{title} ({note})",
+  "table.link.reviewNote": "{kind} · {label}",
+  "table.empty": "No cards yet",
 } satisfies Messages;

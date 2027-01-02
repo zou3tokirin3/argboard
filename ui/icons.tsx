@@ -471,6 +471,36 @@ export function DigFillIcon(props: IconProps) {
   );
 }
 
+export function TableIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect width="18" height="16" x="3" y="4" rx="2" />
+      <path d="M3 10h18" />
+      <path d="M3 15h18" />
+      <path d="M10 4v16" />
+    </StrokeIcon>
+  );
+}
+
+export function ColumnsIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect width="18" height="16" x="3" y="4" rx="2" />
+      <path d="M9 4v16" />
+      <path d="M15 4v16" />
+    </StrokeIcon>
+  );
+}
+
+export function CopyIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <rect width="11" height="11" x="9" y="9" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+    </StrokeIcon>
+  );
+}
+
 export function BoardSourceMark(props: { x: number; y: number }) {
   return (
     <svg

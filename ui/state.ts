@@ -737,6 +737,9 @@ export const panelPhase = computed<PanelPhase>(() =>
   normalizePanelPhase(project.value?.ui),
 );
 
+/** Board or table in the main area. Session-only; not saved or shared. */
+export const mainView = signal<"board" | "table">("board");
+
 /** Drop wide → rail when the board/inspector becomes the focus (T078). */
 function protectBoardFromWide(): void {
   if (normalizePanelPhase(project.value?.ui) !== "wide") return;
@@ -1121,6 +1124,10 @@ async function activateProject(next: Project): Promise<void> {
 
 /** Select from the discovery stream; pan the board if the card is placed. */
 export function selectCardFromStream(cardId: string): void {
+  if (mainView.value === "table") {
+    openCard(cardId);
+    return;
+  }
   if (selectedCardId.value === cardId && selectedCardIds.value.length === 1) {
     clearCardSelection();
     closeExploreCompose();
@@ -1132,6 +1139,7 @@ export function selectCardFromStream(cardId: string): void {
 
 /** Select a card and show it, also when it is already selected. */
 export function openCard(cardId: string): void {
+  mainView.value = "board";
   if (exploreComposeCardId.value && exploreComposeCardId.value !== cardId) {
     closeExploreCompose();
   }
