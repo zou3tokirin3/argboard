@@ -55,6 +55,7 @@ import {
   isReplaying,
   joinFromHash,
   laneView,
+  mainView,
   panelPhase,
   pasteExploreImage,
   patchExploreImageDraft,
@@ -99,7 +100,6 @@ import { Stream } from "./stream.tsx";
 import { TableView } from "./table-view.tsx";
 
 const captureFloatOpen = signal(false);
-const mainView = signal<"board" | "table">("board");
 const captureRightOpen = signal(true);
 
 function isLocalDevHost(): boolean {
@@ -536,6 +536,7 @@ function Workspace() {
       )
         return;
       if (isReplaying.value) return;
+      if (mainView.value === "table") return;
       const blob = imageBlobFromClipboard(event);
       if (!blob) return;
       const target = event.target as HTMLElement | null;

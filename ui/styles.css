@@ -1721,6 +1721,8 @@
     border-radius: 8px;
     box-shadow: 0 10px 24px var(--shadow-a12);
     padding: 10px 12px;
+    max-height: calc(100dvh - 200px);
+    overflow: auto;
   }
   .table-view__pop label {
     display: flex;
@@ -1804,6 +1806,13 @@
   }
   .card-table td.card-table__col--url {
     color: var(--link);
+  }
+  .card-table a {
+    color: var(--link);
+    text-decoration: none;
+  }
+  .card-table a:hover {
+    color: var(--accent);
   }
   .card-table__col--tags {
     min-width: 110px;
